@@ -1,6 +1,6 @@
 // Offline support. Every page and script is stored on the first visit, so the app keeps
 // working with no internet. When online, the newest version always loads first.
-const VERSION = 'bn-28';
+const VERSION = 'bn-29';
 const FILES = [
   "./",
   "about.html",

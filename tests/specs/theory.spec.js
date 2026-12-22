@@ -227,3 +227,8 @@ test('FET: the Q-point fits the hand formula and the gain fits the slope', async
   await page.getByRole('button', { name: 'JFET', exact: true }).click(); await expect(say(page)).toContainText('Saturation'); await page.getByLabel('Also the weakest part').check(); await expect(say(page)).toContainText('weakest part settles at'); await slide(page, 'R2', 7); await expect(say(page)).toContainText('gate junction conducts');
   await expectCleanText(page); w.done();
 });
+
+test('diode: a load too small for the formula is read from the curve', async ({ page }) => {
+  await page.goto('theory.html#diode'); await page.getByRole('button', { name: 'Rectifier' }).click();
+  for (const type of ['Bridge', 'Half wave']) { await page.getByRole('button', { name: type }).click(); await slide(page, 'Load R', 1.7); await expect(page.locator('.th-more:visible')).toContainText('mean of the curve'); await expectCleanText(page); }
+});

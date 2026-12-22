@@ -73,15 +73,16 @@ function drawRectifier(box) {
   };
   for (const f of [p, q]) f.hover((x) => { const v = at(pts, x / (2 * T)); return [`${ms(x)} ms`, `Output ${signed(v[2])}`, `Current ${fmtSI(v[3], 'A')}`]; });
   box.replaceChildren(p.root, q.root); move(1.2);
-  const o = pts.map(v => v[2]), hi = Math.max(...o), lo = Math.min(...o), on = pts.filter(v => v[4]).length / (pts.length - 1) * T, each = s.full ? 'V<sub>m</sub> − 1.4 V' : 'V<sub>m</sub> − 0.7 V';
+  const o = pts.map(v => v[2]), hi = Math.max(...o), lo = Math.min(...o), huge = s.cap && h.vr > h.vp, mean = o.reduce((a, b) => a + b, 0) / o.length, rms = Math.sqrt(o.reduce((a, b) => a + b * b, 0) / o.length), on = pts.filter(v => v[4]).length / (pts.length - 1) * T, each = s.full ? 'V<sub>m</sub> − 1.4 V' : 'V<sub>m</sub> − 0.7 V';
   return {
     move, legend: [['k-a', s.full ? 'Input, both halves turned up' : 'Input'], ['k-b', 'Output'], ['k-shade', 'Diode conducting']], circuit: rectifierCircuit(s),
     say: s.cap ? `The output runs between ${V(lo)} and ${V(hi)}, a ripple of ${V(hi - lo)}. ${s.full ? 'The diodes conduct' : 'The diode conducts'} for only ${ms(on)} ms of every ${ms(T)} ms and refill${s.full ? '' : 's'} the capacitor in that time.` : `Without the capacitor the output falls to zero ${s.full ? 'twice' : 'once'} in every period, so it is not yet a steady DC voltage.`,
     rows: [['V<sub>P</sub>', each, V(h.vp)], ['Ripple frequency', s.full ? '2 f' : 'f', fmtSI(h.fr, 'Hz')],
-      ...(s.cap ? [['V<sub>r</sub>', `V<sub>P</sub> / (${s.full ? '2 ' : ''}f R C)`, V(h.vr)], ['V<sub>DC</sub>', 'V<sub>P</sub> − V<sub>r</sub> / 2', V(h.vdc)], ['Ripple factor', 'V<sub>r</sub> / (2√3 V<sub>DC</sub>)', (h.factor * 100).toFixed(1) + ' %']]
+      // past this point the formulas would give a ripple above the peak, so the numbers come from the curve
+      ...(huge ? [['V<sub>r</sub>', 'read from the curve', V(hi - lo)], ['V<sub>DC</sub>', 'mean of the curve', V(mean)], ['Ripple factor', '√((V<sub>rms</sub> / V<sub>DC</sub>)<sup>2</sup> − 1)', (Math.sqrt((rms / mean) ** 2 - 1) * 100).toFixed(0) + ' %']] : s.cap ? [['V<sub>r</sub>', `V<sub>P</sub> / (${s.full ? '2 ' : ''}f R C)`, V(h.vr)], ['V<sub>DC</sub>', 'V<sub>P</sub> − V<sub>r</sub> / 2', V(h.vdc)], ['Ripple factor', 'V<sub>r</sub> / (2√3 V<sub>DC</sub>)', (h.factor * 100).toFixed(1) + ' %']]
         : [['V<sub>DC</sub>', s.full ? '2 V<sub>P</sub> / π' : 'V<sub>P</sub> / π', V(h.vdc)], ['Ripple factor', '√((V<sub>rms</sub> / V<sub>DC</sub>)<sup>2</sup> − 1)', (h.factor * 100).toFixed(0) + ' %']]),
       ['PIV', s.full ? 'V<sub>m</sub> − 0.7 V' : s.cap ? '2 V<sub>m</sub> − 0.7 V' : 'V<sub>m</sub>', V(h.piv)]],
-    warn: s.cap && h.vr > 0.15 * h.vp ? `The formula for V<sub>r</sub> assumes a small ripple. Here it is large, so read it from the curve: ${V(hi - lo)}.` : '',
+    warn: huge ? 'The capacitor is too small for this load. It nearly empties before the next peak, so the formula V<sub>P</sub> / (f R C) no longer holds.' : s.cap && h.vr > 0.15 * h.vp ? `The formula for V<sub>r</sub> assumes a small ripple. Here it is large, so read it from the curve: ${V(hi - lo)}.` : '',
   };
 }
 

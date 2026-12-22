@@ -37,7 +37,7 @@ const DIVIDER = {
 
 // markup or an empty value that leaked into the text a reader sees
 async function expectCleanText(page) {
-  await expect(page.locator('body')).not.toContainText(/\bnull\b|\bNaN\b|<\/?su[bp]>/, { useInnerText: true });
+  await expect(page.locator('body')).not.toContainText(/\bnull\b|\bNaN\b|\bInfinity\b|<\/?su[bp]>/, { useInnerText: true });
 }
 
 module.exports = { watchErrors, openWith, expectCleanText, DIVIDER };
