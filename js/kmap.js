@@ -3,7 +3,7 @@ import { renderSide, bindSideToggle, DIGITAL_TOOLS } from './shared/lab-side.js'
 import { EXPERIMENTS } from './digital/experiments.js';
 import { solveFunction, truthFromExpr, parseIndexList, termSOP, termPOS, patternOf, literalCount } from './shared/boolean.js';
 
-mountChrome('digital');
+mountChrome('kmap');
 bindSideToggle();
 
 // ---------------------------------------------------------------- sidebar

@@ -168,3 +168,8 @@ body.is-bench { overflow: hidden; }
 .meter-table td:not(:first-child) { font-family: var(--f-mono); font-size: .68rem; white-space: nowrap; }
 .meter-table tr { cursor: pointer; }
 .meter-table tr:hover td, .meter-table tr.sel td { background: var(--accent-tint); }
+
+/* the schematic stage is dark in both themes, so its tools and readings use light text */
+.bench__stage { --gold: #afd18c; --gold-hi: #afd18c; --accent: #a0cfcf; --accent-hi: #a0cfcf; --brand: #afd18c; --ok: #afd18c; }
+.bench__stage .tool-group button:not([aria-pressed="true"]) { color: var(--silk); }
+.bench__stage .tool-group button:not([aria-pressed="true"]):hover { background: rgba(255, 255, 255, .1); }

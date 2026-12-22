@@ -16,7 +16,17 @@ for (const p of PAGES) {
   });
 }
 
-test('navigation lists every lab', async ({ page }) => {
+test('navigation reaches every section', async ({ page }) => {
   await page.goto('index.html');
-  for (const name of ['Digital Lab', 'Analog Lab', 'Hardware Lab']) await expect(page.locator('nav').getByText(name, { exact: true }).first()).toBeAttached();
+  for (const name of ['Breadboard', 'Digital', 'Schematic', 'Tools', 'Reference']) await expect(page.locator('nav').getByText(name, { exact: true }).first()).toBeVisible();
+  await page.goto('breadboard.html');
+  for (const name of ['Revision sheet', 'Transformer and DC machines', 'About']) await expect(page.locator('nav').getByText(name, { exact: true }).first()).toBeVisible();
+});
+
+test('the chosen theme is applied again on every page', async ({ page }) => {
+  await page.goto('index.html');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+  await page.getByRole('button', { name: /dark/i }).click();
+  await page.goto('digital.html');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
 });

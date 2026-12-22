@@ -135,7 +135,8 @@ export class AnalogBoard {
     this.tr1 = svg('polyline', { class: 'a-tr ch1', points: '', 'clip-path': `url(#scopeClip${this.uid})` });
     this.tr2 = svg('polyline', { class: 'a-tr ch2', points: '', 'clip-path': `url(#scopeClip${this.uid})` });
     s.append(this.tr1, this.tr2);
-    this.scopeTxt = lab(194, 518, '', 'a-tiny mid');
+    this.scopeTxt = lab(344, 517, '', 'a-tiny');
+    this.scopeTxt.setAttribute('text-anchor', 'end');
 
     // switches + power
     this.swEls = {};
@@ -260,7 +261,12 @@ export class AnalogBoard {
     v.x = cx - (cx - v.x) * k; v.y = cy - (cy - v.y) * k; v.w = nw; v.h *= k;
     this.applyView();
   }
-  fit() { this.vb = { x: 0, y: 0, w: VIEW.w, h: VIEW.h }; this.applyView(); }
+  fit() { this.vb = { x: 22, y: 18, w: VIEW.w - 44, h: VIEW.h - 36 }; this.applyView(); }
+  // the default view leaves out the AC dials in the bottom row unless the circuit uses them
+  frame() {
+    if (this.t.wires.some(w => [w.a, w.b].some(p => /^ac[va][AB]$/.test(p)))) { this.fit(); return; }
+    this.vb = { x: 22, y: 18, w: VIEW.w - 44, h: 666 }; this.applyView();
+  }
   focusBreadboard() {
     // match the stage's shape so a tall phone screen still zooms in on the holes
     const r = this.svg.getBoundingClientRect();

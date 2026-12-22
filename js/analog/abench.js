@@ -9,6 +9,7 @@ import { AnalogBoard, AWIRE_COLORS } from './aboard.js';
 import { shareCircuit, SHARE_ICON } from '../shared/share.js';
 import { wideButton } from '../shared/wide.js';
 import { lockButton } from '../shared/viewlock.js';
+import { icon } from '../shared/icons.js';
 
 const benches = new Set();
 let last = performance.now();
@@ -222,17 +223,17 @@ AnalogBench.prototype.checkDamage = function (dtReal) {
 export function aBenchToolbar(bench, { editable }) {
   const b = (label, title, fn, attrs = {}) => el('button', { title, onclick: fn, ...attrs, html: label });
   const groups = [el('div', { class: 'tool-group' },
-    b('<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M11 8v6M8 11h6M16 16l4.5 4.5"/></svg>', 'Zoom in', () => bench.board.zoom(1 / 1.25)),
-    b('<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M8 11h6M16 16l4.5 4.5"/></svg>', 'Zoom out', () => bench.board.zoom(1.25)),
-    b('Board', 'Zoom to the breadboard', () => bench.board.focusBreadboard()),
-    b('Whole kit', 'Show the whole trainer', () => bench.board.fit()),
+    b(icon('zoomIn'), 'Zoom in', () => bench.board.zoom(1 / 1.25)),
+    b(icon('zoomOut'), 'Zoom out', () => bench.board.zoom(1.25)),
+    b(icon('focus') + '<span>Board</span>', 'Zoom to the breadboard', () => bench.board.focusBreadboard()),
+    b(icon('kit') + '<span>Whole kit</span>', 'Show the whole trainer', () => bench.board.fit()),
     lockButton(),
     FEATURES.help ? helpButton({ lab: 'analog', onTour: editable && FEATURES.tour ? () => bench.onTour?.() : null }) : '',
-  ), el('div', { class: 'tool-group' }, b('Labels', 'Show part names and values', (e) => {
+  ), el('div', { class: 'tool-group' }, b(icon('labels') + '<span>Labels</span>', 'Show part names and values', (e) => {
     bench.board.showLabels = !bench.board.showLabels;
     e.currentTarget.setAttribute('aria-pressed', String(bench.board.showLabels));
     bench.board.render();
-  }, { 'aria-pressed': 'false' }), !FEATURES.realistic ? '' : b('Realistic', 'Realistic mode: resistor and capacitor tolerances, meter accuracy, a little noise, meters that load the circuit, and parts that burn out when overloaded', (e) => {
+  }, { 'aria-pressed': 'false' }), !FEATURES.realistic ? '' : b(icon('realistic') + '<span>Realistic</span>', 'Realistic mode: resistor and capacitor tolerances, meter accuracy, a little noise, meters that load the circuit, and parts that burn out when overloaded', (e) => {
     const s = bench.t.settings;
     s.realistic = !s.realistic;
     e.currentTarget.setAttribute('aria-pressed', String(s.realistic));
@@ -242,9 +243,9 @@ export function aBenchToolbar(bench, { editable }) {
   }, { 'aria-pressed': String(!!bench.t.settings.realistic), class: 'tb-real' }))];
   if (editable) {
     groups.push(el('div', { class: 'tool-group' },
-      b('<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>', 'Undo (Ctrl+Z)', () => bench.doUndo()),
-      b('<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></svg>', 'Redo (Ctrl+Y)', () => bench.doRedo()),
-      b('Clear', 'Remove every part and wire', () => bench.clear())));
+      b(icon('undo'), 'Undo (Ctrl+Z)', () => bench.doUndo()),
+      b(icon('redo'), 'Redo (Ctrl+Y)', () => bench.doRedo()),
+      b(icon('clear'), 'Remove every part and wire', () => bench.clear())));
     groups.push(el('div', { class: 'tool-group' },
       !FEATURES.projects ? '' : projectsButton({ kind: 'analog', getData: () => bench.t.serialize(), loadData: (d) => bench.load(d, { fresh: false }), thumb: analogThumb, isEmpty: () => !bench.t.parts.length && !bench.t.wires.length }),
       b(SHARE_ICON + '<span>Share</span>', 'Send this circuit to a friend as a link', () => shareCircuit(bench.t.serialize(), 'My circuit'), { class: 'tb-share' })));

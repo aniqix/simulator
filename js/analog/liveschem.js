@@ -6,7 +6,7 @@ import { body } from './schematic.js';
 import { APADS, partHoles, partLabel, LEG_NAMES, DIP_PINS, CHIPS, isDip } from './atrainer.js';
 
 const NAMED = [['g0', 'GND'], ['p12', '+12 V'], ['m12', '−12 V'], ['var1', 'VAR 1'], ['var2', 'VAR 2'], ['fg', 'FG']];
-const COLORS = ['#2bb59a', '#e0a23a', '#d9634a', '#8fc93a', '#d6c25a', '#5fc9b8', '#ec8b4d', '#b7d36a', '#e6c79a', '#3fa58e'];
+const COLORS = Array.from({ length: 10 }, (_, i) => `var(--net-${i})`);
 
 function pinNames(p) {
   if (p.type === 'R' || p.type === 'C' || p.type === 'L') return ['1', '2'];
@@ -29,14 +29,14 @@ export function boardNets(t) {
   for (const [id, name] of NAMED) if (nets.has(root(id)) && !nets.get(root(id)).name) nets.get(root(id)).name = name;
   let n = 1;
   for (const v of nets.values()) if (!v.name) v.name = 'N' + n++;
-  [...nets.values()].forEach((v, i) => { v.color = v.name === 'GND' ? '#9aa7a0' : COLORS[i % COLORS.length]; });
+  [...nets.values()].forEach((v, i) => { v.color = v.name === 'GND' ? 'var(--on-surface-variant)' : COLORS[i % COLORS.length]; });
   return nets;
 }
 
 export function boardSchematic(t, { onPick, cols: wantCols } = {}) {
   const nets = boardNets(t);
   const root = t.nodeRoot;
-  const netOf = (hole) => nets.get(root(hole)) || { name: '—', color: '#666', members: [] };
+  const netOf = (hole) => nets.get(root(hole)) || { name: '—', color: 'var(--on-surface-variant)', members: [] };
   const items = [];
   for (const p of t.parts) {
     const holes = partHoles(p), names = pinNames(p);

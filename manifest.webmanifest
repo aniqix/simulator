@@ -1,12 +1,12 @@
 {
-  "name": "Benchnote · Virtual EEE lab",
-  "short_name": "Benchnote",
-  "description": "A free breadboard for every circuit: digital and analog trainers, K-map solver and lab tools.",
+  "name": "Simulator",
+  "short_name": "Simulator",
+  "description": "Breadboard, digital trainer, schematic and circuit tools in the browser.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#15191d",
-  "theme_color": "#15191d",
+  "background_color": "#f9faef",
+  "theme_color": "#f3f5e9",
   "icons": [
     {
       "src": "assets/icon-192.png",

@@ -37,7 +37,7 @@ async function show(hash) {
     $('#hwTitle').textContent = exp.title;
     $('#hwAim').textContent = exp.aim;
     $('#hwCrumb').textContent = exp.group;
-    document.title = `${exp.title} · Hardware Lab · Benchnote`;
+    document.title = `${exp.title} · Simulator`;
     tabs.replaceChildren(...exp.sections.map((s, i) => el('button', { role: 'tab', 'data-sec': s.id, 'aria-selected': 'false', onclick: () => { location.hash = `${exp.id}/${s.id}`; } },
       el('span', { class: 'num' }, String(i + 1)), s.label)));
     view.replaceChildren();

@@ -1,6 +1,6 @@
 // Offline support. Every page and script is stored on the first visit, so the app keeps
 // working with no internet. When online, the newest version always loads first.
-const VERSION = 'bn-15';
+const VERSION = 'bn-16';
 const FILES = [
   "./",
   "about.html",
@@ -17,7 +17,6 @@ const FILES = [
   "css/base.css",
   "css/guide.css",
   "css/hardware.css",
-  "css/home.css",
   "css/kmap.css",
   "css/lab.css",
   "css/trainer.css",
@@ -55,7 +54,6 @@ const FILES = [
   "js/hardware/registry.js",
   "js/hardware/transformer.js",
   "js/hardware/wiring.js",
-  "js/home.js",
   "js/kmap.js",
   "js/sandbox.js",
   "js/shared/boolean.js",
@@ -69,6 +67,7 @@ const FILES = [
   "js/shared/projects.js",
   "js/shared/help.js",
   "js/shared/features.js",
+  "js/shared/icons.js",
   "js/toolkit.js",
   "kmap.html",
   "logic-bench.html",

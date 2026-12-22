@@ -123,12 +123,12 @@ export function scopePanel(bench, host) {
     if (cv.width !== Math.round(w * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
     const g = cv.getContext('2d');
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
-    g.fillStyle = '#06110d'; g.fillRect(0, 0, w, h);
-    g.strokeStyle = 'rgba(160,220,190,.12)'; g.lineWidth = 1;
+    g.fillStyle = '#11140e'; g.fillRect(0, 0, w, h);
+    g.strokeStyle = 'rgba(226,227,217,.12)'; g.lineWidth = 1;
     for (let i = 0; i <= 10; i++) { const x = Math.round(w / 10 * i) + .5; g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke(); }
     for (let j = 0; j <= 8; j++) { const y = Math.round(h / 8 * j) + .5; g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); }
-    g.strokeStyle = 'rgba(160,220,190,.25)'; g.beginPath(); g.moveTo(w / 2, 0); g.lineTo(w / 2, h); g.moveTo(0, h / 2); g.lineTo(w, h / 2); g.stroke();
-    g.font = '11px "IBM Plex Mono", monospace';
+    g.strokeStyle = 'rgba(226,227,217,.25)'; g.beginPath(); g.moveTo(w / 2, 0); g.lineTo(w / 2, h); g.moveTo(0, h / 2); g.lineTo(w, h / 2); g.stroke();
+    g.font = '11px "Roboto Mono", monospace';
     const buf = bench.buf, win = bench.t.window;
     if (!buf.length) { status.textContent = 'Nothing connected to CH1 or CH2.'; table.replaceChildren(); return; }
     const tEnd = buf[buf.length - 1][0];
@@ -166,7 +166,7 @@ export function scopePanel(bench, host) {
         g.stroke();
       }
       if (st.trig !== 'off') { g.fillStyle = COL[k]; const y = Y(level); g.beginPath(); g.moveTo(0, y - 5); g.lineTo(7, y); g.lineTo(0, y + 5); g.fill(); g.strokeStyle = 'rgba(243,210,127,.35)'; g.setLineDash([3, 4]); g.beginPath(); g.moveTo(w * 0.1, 0); g.lineTo(w * 0.1, h); g.stroke(); g.setLineDash([]); }
-      g.fillStyle = 'rgba(200,230,215,.75)';
+      g.fillStyle = 'rgba(226,227,217,.75)';
       g.fillText(`${fmtSI(win / 10, 's')}/div   ${fmtSI(vdiv, 'V')}/div`, 8, 14);
     } else if (st.mode === 'xy') {
       if (p1.length && p2.length) {
@@ -176,7 +176,7 @@ export function scopePanel(bench, host) {
         for (let i = 0; i < n; i++) i ? g.lineTo(X(p1[i][1]), Y(p2[i][1])) : g.moveTo(X(p1[i][1]), Y(p2[i][1]));
         g.stroke();
       }
-      g.fillStyle = 'rgba(200,230,215,.75)';
+      g.fillStyle = 'rgba(226,227,217,.75)';
       g.fillText(`X: CH1  Y: CH2   ${fmtSI(vdiv, 'V')}/div`, 8, 14);
       if (!p1.length || !p2.length) g.fillText('X-Y needs both CH1 and CH2 connected.', 8, 30);
     } else {
@@ -197,7 +197,7 @@ export function scopePanel(bench, host) {
         let best = 1;
         for (let i = 2; i < sp.length; i++) if (sp[i][1] > sp[best][1]) best = i;
         if (sp[best][1] > 1e-4) peaks.push(`CH${c} peak ${fmtSI(sp[best][0], 'Hz')} at ${DB(sp[best][1]).toFixed(1)} dBV`);
-        g.fillStyle = 'rgba(200,230,215,.75)';
+        g.fillStyle = 'rgba(226,227,217,.75)';
         g.fillText(`0 – ${fmtSI(fmax, 'Hz')}   ${fmtSI(fmax / 10, 'Hz')}/div   ${dbTop} dBV top, 10 dB/div`, 8, 14);
       }
       status.textContent = (peaks.join('  ·  ') || 'Nothing connected.') + `  ·  resolution ${fmtSI(1 / win, 'Hz')}`;

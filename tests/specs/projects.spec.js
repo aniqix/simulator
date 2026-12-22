@@ -46,7 +46,7 @@ test('export a project file and import it back', async ({ page }, info) => {
   const bad = info.outputPath('digital.json');
   fs.writeFileSync(bad, JSON.stringify({ ...json, kind: 'digital' }));
   await dlg.locator('input[type=file]').setInputFiles(bad);
-  await expect(page.locator('body')).toContainText('open it in the Digital Lab');
+  await expect(page.locator('body')).toContainText('open it on the Digital page');
 });
 
 test('digital lab has projects too', async ({ page }) => {
@@ -64,7 +64,8 @@ test('help overlay opens from the toolbar @phone', async ({ page }) => {
   await expect(page.locator('dialog.help-dlg')).toContainText('Moving around');
 });
 
-test('first-build tutorial: steps advance as the board is built, and it finishes', async ({ page }) => {
+// the tutorial is off (features.js: tour), so its two tests are skipped with it
+test.skip('first-build tutorial: steps advance as the board is built, and it finishes', async ({ page }) => {
   const w = watchErrors(page);
   page.on('dialog', (d) => d.accept());
   await page.goto('analog.html');
@@ -96,7 +97,7 @@ test('first-build tutorial: steps advance as the board is built, and it finishes
   w.done();
 });
 
-test('a reversed LED gets a hint', async ({ page }) => {
+test.skip('a reversed LED gets a hint', async ({ page }) => {
   page.on('dialog', (d) => d.accept());
   await page.goto('analog.html');
   await expect(page.locator('.coach')).toBeVisible();

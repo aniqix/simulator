@@ -1,6 +1,7 @@
 // Share a breadboard as a link. The whole circuit is packed into the part of the URL
 // after '#', so nothing is uploaded anywhere: the link itself carries the circuit.
 import { toast } from './site.js';
+import { icon } from './icons.js';
 
 const b64url = (bytes) => {
   let s = '';
@@ -40,7 +41,7 @@ export async function shareCircuit(data, title = 'My circuit') {
   url.hash = 'c=' + await encodeCircuit(data);
   const link = url.toString();
   if (navigator.share && matchMedia('(pointer: coarse)').matches) {
-    try { await navigator.share({ title, text: 'Open my circuit on Benchnote:', url: link }); return; } catch (e) { if (e.name === 'AbortError') return; }
+    try { await navigator.share({ title, text: 'Open my circuit on Simulator:', url: link }); return; } catch (e) { if (e.name === 'AbortError') return; }
   }
   try { await navigator.clipboard.writeText(link); toast('Link copied. Paste it to a friend and they get this exact circuit.', 'ok'); }
   catch { prompt('Copy this link:', link); }
@@ -55,4 +56,4 @@ export async function takeSharedCircuit() {
   catch { toast('That shared link is broken or incomplete.'); return null; }
 }
 
-export const SHARE_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="2.6"/><circle cx="6" cy="12" r="2.6"/><circle cx="18" cy="19" r="2.6"/><path d="m8.3 10.8 7.4-4.4M8.3 13.2l7.4 4.4"/></svg>';
+export const SHARE_ICON = icon('share');

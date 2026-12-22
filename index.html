@@ -1,82 +1,108 @@
 <!doctype html>
-<html lang="en" data-theme="dark">
+<html lang="en" data-theme="light">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Benchnote · Virtual EEE lab</title>
-  <meta name="description" content="A free virtual breadboard for EEE students: build any digital or analog circuit with real chips, parts and instruments. Common lab experiments included as ready-made examples.">
+  <title>Simulator</title>
+  <meta name="description" content="A breadboard in the browser with a power supply, function generator, multimeter, ammeters and oscilloscope, for analog parts and logic chips.">
   <meta name="author" content="Talha Yaseer Abeer">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
-  <meta name="theme-color" content="#15191d">
+  <meta name="theme-color" content="#f3f5e9">
+  <script>document.documentElement.dataset.theme = localStorage.getItem('bn-theme') || 'light';</script>
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Roboto+Flex:opsz,wght@8..144,400..500&family=Roboto+Mono:wght@400;500&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/base.css">
-  <link rel="stylesheet" href="css/home.css">
+  <link rel="stylesheet" href="css/lab.css">
+  <link rel="stylesheet" href="css/trainer.css">
+  <link rel="stylesheet" href="css/analog-lab.css">
 </head>
-<body class="page-home">
-  <main>
-    <section class="hero">
-      <div class="hero__light" aria-hidden="true"></div>
-      <div class="wrap hero__stage">
-        <p class="hero__eyebrow"><span class="hero__dot" aria-hidden="true"></span>Virtual EEE lab bench</p>
-        <h1>A free breadboard for every circuit you want to try.</h1>
-        <p class="hero__lede">Real 74-series chips, a power supply, function generator, meters and an oscilloscope. Free, on a laptop or a phone.</p>
-        <div class="hero__cta">
-          <a class="btn-glass" href="practice.html">Start practising<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></a>
-          <a class="hero__link" href="digital.html">Digital lab</a>
-          <a class="hero__link" href="analog.html">Analog lab</a>
+<body class="lab-page bench-page">
+  <main class="lab-main" data-full data-view="practice">
+    <header class="topbar">
+      <div class="topbar__title"><h1 id="title">Breadboard</h1></div>
+      <div class="topbar__tools" id="refTools"></div>
+      <div class="topbar__tools" id="myTools"></div>
+      <button class="btn btn--tonal" id="sideBtn" type="button" aria-haspopup="dialog">Experiments</button>
+      <button class="btn btn--primary" type="button" data-mt="check">Check <span class="badge" id="issueBadge" hidden>0</span></button>
+    </header>
+
+    <div class="lab-tabs" role="tablist" id="tabs" hidden>
+      <button role="tab" data-view="overview" aria-selected="true">Overview</button>
+      <button role="tab" data-view="reference" aria-selected="false">Reference build</button>
+      <button role="tab" data-view="practice" aria-selected="false">Practice</button>
+      <button role="tab" data-view="fault" aria-selected="false">Find the fault</button>
+      <button class="btn btn--sm btn--ghost" type="button" id="showRef">Show reference</button>
+      <button class="btn btn--sm btn--ghost" type="button" id="hideRef">Hide reference</button>
+    </div>
+
+    <section class="lab-view" data-pane="overview" id="overview" hidden></section>
+
+    <section class="lab-view is-bench" data-pane="reference" hidden>
+      <div class="stages">
+        <div class="pane is-readonly">
+          <div class="board-host" id="refHost"></div>
+          <div class="pane-foot"><span>Reference, wiring locked</span><div class="status-line" id="refStatus"></div></div>
         </div>
       </div>
-      <div class="wrap hero__device">
-        <figure class="demo" aria-label="Try a logic gate">
-          <div id="demo"></div>
-          <figcaption>Flip A and B. Click the chip to change the gate.</figcaption>
-        </figure>
+      <div class="readouts" id="refLive" aria-label="Live readings"></div>
+      <aside class="lab-panel">
+        <div class="panel-tabs" role="tablist" data-group="ref">
+          <button role="tab" data-rt="steps" aria-selected="true">Steps</button>
+          <button role="tab" data-rt="try" aria-selected="false">Instruments</button>
+          <button role="tab" data-rt="scope" aria-selected="false">Scope</button>
+          <button role="tab" data-rt="schem" aria-selected="false">Schematic</button>
+          <button role="tab" data-rt="inspect" aria-selected="false">Part</button>
+        </div>
+        <div class="panel-body" data-rp="steps" id="refSteps"></div>
+        <div class="panel-body" data-rp="try" id="refTry" hidden></div>
+        <div class="panel-body" data-rp="scope" id="refScope" hidden></div>
+        <div class="panel-body" data-rp="schem" id="refSchem" hidden></div>
+        <div class="panel-body" data-rp="inspect" id="refInspect" hidden><p class="hint">Select a part or a wire on the board to see its voltage and current.</p></div>
+      </aside>
+    </section>
+
+    <section class="lab-view is-bench" data-pane="practice">
+      <div class="stages split ref-hidden" id="split">
+        <div class="pane pane-ref is-readonly">
+          <div class="board-host" id="miniHost"></div>
+          <div class="pane-foot"><span>Reference</span></div>
+        </div>
+        <div class="pane">
+          <div class="board-host" id="myHost"></div>
+          <div class="pane-foot"><div class="status-line" id="myStatus"></div><span id="saveState"></span></div>
+        </div>
       </div>
-    </section>
-
-    <section class="wrap intro" aria-label="About Benchnote">
-      <p class="intro__label">What it is</p>
-      <p class="intro__text">Benchnote gives every electrical and electronic engineering student a virtual lab bench: a digital trainer with real 74-series chips and an analog trainer with a power supply, function generator, meters and an oscilloscope. Place parts, drag wires and test any circuit you like. Common lab experiments come already built as examples, so you can see one wired before you try it yourself.</p>
-    </section>
-
-    <section class="wrap entry" aria-label="Sections">
-      <a class="entry__card entry__card--main" href="practice.html">
-        <span class="entry__icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="2.5" y="5" width="19" height="14" rx="2"/><path d="M6 9h.01M9 9h.01M12 9h.01M15 9h.01M18 9h.01M6 15h.01M9 15h.01M12 15h.01M15 15h.01M18 15h.01M8 12h8"/></svg></span>
-        <span class="entry__title">Practice breadboard</span>
-        <span class="entry__text">Every part in one place: logic chips, resistors to op-amps, a 555 and a 7805, with a power supply, function generator, meters and an oscilloscope. Build anything.</span>
-        <span class="entry__go">Start practising</span>
-      </a>
-      <a class="entry__card" href="digital.html">
-        <span class="entry__icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="4" width="12" height="16" rx="1.5"/><path d="M3 8h3M3 12h3M3 16h3M18 8h3M18 12h3M18 16h3"/></svg></span>
-        <span class="entry__title">Digital breadboard</span>
-        <span class="entry__text">A digital trainer with switches, LEDs, a 7-segment display and a clock, plus ready-made logic experiments.</span>
-      </a>
-      <a class="entry__card" href="analog.html">
-        <span class="entry__icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12h3l2-5 3 10 3-10 3 10 2-5h4"/></svg></span>
-        <span class="entry__title">Analog breadboard</span>
-        <span class="entry__text">An analog trainer with ready-made experiments, from Ohm's law and network theorems to op-amps.</span>
-      </a>
-      <a class="entry__card" href="kmap.html">
-        <span class="entry__icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18M15 3v18M3 9h18M3 15h18"/></svg></span>
-        <span class="entry__title">K-Map Solver</span>
-        <span class="entry__text">Minimal SOP and POS for up to six variables, with the working shown.</span>
-      </a>
-      <a class="entry__card" href="hardware.html">
-        <span class="entry__icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16"/><path d="M9 4v16M15 4v16"/><path d="M6 8h3M6 11h3M6 14h3M15 8h3M15 11h3"/></svg></span>
-        <span class="entry__title">Hardware Lab</span>
-        <span class="entry__text">Transformer anatomy and the OC, SC and polarity tests, with wiring you can step through and practise.</span>
-      </a>
-    </section>
-
-    <section class="wrap credit" aria-label="Credits">
-      <p>Designed and developed by <strong>Talha Yaseer Abeer</strong>.</p>
-      <p class="credit__small">Free to use for learning and lab preparation.</p>
+      <div class="readouts" id="myLive" aria-label="Live readings"></div>
+      <aside class="lab-panel">
+        <div class="panel-tabs" role="tablist" data-group="my">
+          <button role="tab" data-mt="task" aria-selected="false" hidden>Task</button>
+          <button role="tab" data-mt="parts" aria-selected="true">Parts</button>
+          <button role="tab" data-mt="steps" aria-selected="false" hidden>Steps</button>
+          <button role="tab" data-mt="meters" aria-selected="false">Instruments</button>
+          <button role="tab" data-mt="scope" aria-selected="false">Scope</button>
+          <button role="tab" data-mt="analyse" aria-selected="false">Analyse</button>
+        </div>
+        <div class="panel-body" data-mp="task" id="myTask" hidden></div>
+        <div class="panel-body" data-mp="parts" id="myParts"></div>
+        <div class="panel-body" data-mp="steps" id="mySteps" hidden></div>
+        <div class="panel-body" data-mp="meters" id="myMeters" hidden></div>
+        <div class="panel-body" data-mp="scope" id="myScope" hidden></div>
+        <div class="panel-body" data-mp="analyse" id="myAnalyse" hidden></div>
+        <div class="panel-body" data-mp="check" id="myCheck" hidden></div>
+      </aside>
     </section>
   </main>
-  <script type="module" src="js/home.js"></script>
+
+  <dialog class="sheet" id="side" aria-labelledby="sideTitle">
+    <div class="sheet__head"><h2 id="sideTitle">Experiments</h2><button class="icon-btn" id="sideClose" type="button" aria-label="Close"></button></div>
+    <input class="input side-search" id="search" type="search" placeholder="Search by name or part" aria-label="Search experiments">
+    <button class="side-free" id="freeBtn" type="button"><span>Free board<small>No experiment, build anything</small></span></button>
+    <button class="side-free" id="examBtn" type="button"><span>Lab exam practice<small>A random task against the clock</small></span></button>
+    <div id="expList"></div>
+  </dialog>
+  <script type="module" src="js/analog-lab.js"></script>
 </body>
 </html>

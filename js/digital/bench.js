@@ -9,6 +9,7 @@ import { Board, WIRE_COLORS } from './board.js';
 import { shareCircuit, SHARE_ICON } from '../shared/share.js';
 import { wideButton } from '../shared/wide.js';
 import { lockButton } from '../shared/viewlock.js';
+import { icon } from '../shared/icons.js';
 
 const FREQS = [0.5, 1, 2, 5, 10];
 
@@ -122,10 +123,10 @@ export function digitalThumb(d) {
 export function benchToolbar(bench, { editable }) {
   const b = (label, title, fn, attrs = {}) => el('button', { title, onclick: fn, ...attrs, html: label });
   const view = el('div', { class: 'tool-group', role: 'group', 'aria-label': 'View' },
-    b('<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M11 8v6M8 11h6M16 16l4.5 4.5"/></svg>', 'Zoom in', () => bench.board.zoom(1 / 1.25)),
-    b('<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M8 11h6M16 16l4.5 4.5"/></svg>', 'Zoom out', () => bench.board.zoom(1.25)),
-    b('Board', 'Zoom to the breadboard', () => bench.board.focusBreadboard()),
-    b('Whole kit', 'Show the whole trainer', () => bench.board.fit()),
+    b(icon('zoomIn'), 'Zoom in', () => bench.board.zoom(1 / 1.25)),
+    b(icon('zoomOut'), 'Zoom out', () => bench.board.zoom(1.25)),
+    b(icon('focus') + '<span>Board</span>', 'Zoom to the breadboard', () => bench.board.focusBreadboard()),
+    b(icon('kit') + '<span>Whole kit</span>', 'Show the whole trainer', () => bench.board.fit()),
     lockButton(),
     FEATURES.help ? helpButton({ lab: 'digital' }) : '',
   );
@@ -136,9 +137,9 @@ export function benchToolbar(bench, { editable }) {
   }, { 'aria-pressed': 'false' });
   const groups = [view, el('div', { class: 'tool-group' }, lv)];
   if (editable) {
-    const undo = b('<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>', 'Undo (Ctrl+Z)', () => bench.doUndo());
-    const redo = b('<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></svg>', 'Redo (Ctrl+Y)', () => bench.doRedo());
-    const clear = b('Clear', 'Remove every chip and wire', () => bench.clear());
+    const undo = b(icon('undo'), 'Undo (Ctrl+Z)', () => bench.doUndo());
+    const redo = b(icon('redo'), 'Redo (Ctrl+Y)', () => bench.doRedo());
+    const clear = b(icon('clear'), 'Remove every chip and wire', () => bench.clear());
     groups.push(el('div', { class: 'tool-group' }, undo, redo, clear));
     groups.push(el('div', { class: 'tool-group' },
       !FEATURES.projects ? '' : projectsButton({ kind: 'digital', getData: () => bench.trainer.serialize(), loadData: (d) => bench.load(d, { fresh: false }), thumb: digitalThumb, isEmpty: () => !bench.trainer.chips.length && !bench.trainer.wires.length }),

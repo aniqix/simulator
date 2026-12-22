@@ -1,6 +1,8 @@
 import { mountChrome, toast, $, $$, el, fmtSI, parseSI } from './shared/site.js';
-import { renderSide, bindSideToggle, markDone } from './shared/lab-side.js';
-import { AnalogBench, aBenchToolbar } from './analog/abench.js';
+import { renderSide, markDone } from './shared/lab-side.js';
+import { icon } from './shared/icons.js';
+import { listProjects, saveProject } from './shared/projects.js';
+import { AnalogBench, aBenchToolbar, analogThumb } from './analog/abench.js';
 import { AnalogTrainer, PARTS, LED_RGB, partLabel, partKey, describePoint, fingerprint, DEFAULT_SETTINGS, parsePoint, DIP8, THREE, LEG_NAMES, DIP_PINS, CHIPS, isDip } from './analog/atrainer.js';
 import { AWIRE_COLORS } from './analog/aboard.js';
 import { AEXPERIMENTS } from './analog/aexperiments.js';
@@ -15,9 +17,7 @@ import { FEATURES } from './shared/features.js';
 if (!FEATURES.analyse) document.querySelectorAll('[data-mt="analyse"]').forEach(b => b.remove());
 import { boardSchematic } from './analog/liveschem.js';
 
-const WORKBENCH = document.body.dataset.workbench === '1';
-mountChrome(WORKBENCH ? 'practice' : 'analog');
-bindSideToggle();
+mountChrome('analog');
 
 let exp = null;
 let view = 'overview';
@@ -32,7 +32,7 @@ const refBench = new AnalogBench($('#refHost'), {
   readonly: true, notify,
   onSelect: (sel, b) => { if (sel?.kind === 'part') { inspect(sel, b, $('#refInspect')); refTab('inspect'); } },
   onHover: (h, b) => hoverStatus(h, b, $('#refStatus')),
-  onChange: (b, why) => { if (why === 'tick') { liveMeters(b, $('#refTry')); drawScope(b, $('#refScope')); } },
+  onChange: (b, why) => { if (why === 'tick') { liveMeters(b, $('#refLive')); drawScope(b, $('#refScope')); } },
 });
 const miniBench = new AnalogBench($('#miniHost'), { readonly: true, notify });
 const PHONE = matchMedia('(max-width: 760px)');
@@ -45,8 +45,9 @@ const myBench = new AnalogBench($('#myHost'), {
   },
   onHover: (h, b) => hoverStatus(h, b, $('#myStatus')),
   onChange: (b, why) => {
-    if (why === 'tick') { liveMeters(b, $('#myMeters')); drawScope(b, $('#myScope')); renderIssues(); if (tour?.active) tour.update(); return; }
-    if (why !== 'settings') { renderPracticeSteps(); renderIssues(); $('#saveState').textContent = myBench.storeKey ? 'saved on this device' : ''; }
+    if (why === 'tick') { liveMeters(b, $('#myLive')); drawScope(b, $('#myScope')); renderIssues(); if (tour?.active) tour.update(); return; }
+    if (why !== 'settings') { renderPracticeSteps(); renderIssues(); $('#saveState').textContent = myBench.storeKey ? 'Saved on this device' : ''; }
+    liveMeters(b, $('#myLive'));
     analyse?.refresh();
     tour?.update();
   },
@@ -79,7 +80,14 @@ function showBoardForPlacing() {
 }
 
 
-// ------------------------------------------------------------------ sidebar / tabs
+// ------------------------------------------------------------------ experiments sheet / tabs
+const side = $('#side');
+$('#sideClose').innerHTML = icon('close');
+$('#freeBtn').prepend(el('span', { html: icon('board') }));
+$('#examBtn').prepend(el('span', { html: icon('timer') }));
+$('#sideBtn').addEventListener('click', () => side.showModal());
+$('#sideClose').addEventListener('click', () => side.close());
+side.addEventListener('click', (e) => { if (e.target === side) side.close(); });
 const sideItems = AEXPERIMENTS.map(e => ({ id: e.id, title: e.title, group: e.group, sub: bomShort(e) }));
 function bomShort(e) {
   const kinds = [...new Set(e.parts.map(p => ({ R: 'R', C: 'C', CE: 'C', L: 'L', D: 'diode', LED: 'LED', Z: 'Zener', NPN: 'BJT', PNP: 'BJT', OA: '741', BD139: 'BD139', IRF540: 'MOSFET', LM358: 'LM358', NE555: '555', LM7805: '7805' }[p.type])))];
@@ -96,6 +104,7 @@ $$('#tabs [data-view]').forEach(b => b.addEventListener('click', () => setView(b
 function setView(v) {
   if (!exp && v !== 'practice') v = 'practice';
   view = v;
+  $('.lab-main').dataset.view = v;
   $$('#tabs [data-view]').forEach(b => b.setAttribute('aria-selected', String(b.dataset.view === v)));
   const pane = v === 'fault' ? 'practice' : v;
   $$('[data-pane]').forEach(p => { p.hidden = p.dataset.pane !== pane; });
@@ -104,9 +113,9 @@ function setView(v) {
   else if (v !== 'fault' && mode === 'fault') leavePractice();
   if (mode === 'exam') return;
   const q = new URLSearchParams();
-  if (exp) q.set('exp', exp.id); else q.set('free', '1');
+  if (exp) q.set('exp', exp.id);
   if (v !== 'overview') q.set('view', v);
-  history.replaceState(null, '', '?' + q);
+  history.replaceState(null, '', exp ? '?' + q : location.pathname);
 }
 function panelTabs(group, attr, paneAttr, name) {
   $$(`[data-group="${group}"] [${attr}]`).forEach(b => b.setAttribute('aria-selected', String(b.getAttribute(attr) === name)));
@@ -116,8 +125,18 @@ const refTab = (n) => { panelTabs('ref', 'data-rt', 'data-rp', n); if (n === 'sc
 const myTab = (n) => { panelTabs('my', 'data-mt', 'data-mp', n); if (n === 'analyse') analyse.refresh(true); };
 $$('[data-rt]').forEach(b => b.addEventListener('click', () => refTab(b.dataset.rt)));
 $$('[data-mt]').forEach(b => b.addEventListener('click', () => myTab(b.dataset.mt)));
-$('#hideRef').addEventListener('click', () => { $('#split').classList.add('ref-hidden'); $('#showRef').hidden = false; });
-$('#showRef').addEventListener('click', () => { $('#split').classList.remove('ref-hidden'); $('#showRef').hidden = true; });
+$('.topbar [data-mt="check"]').addEventListener('click', () => {
+  if (exp) runCheck();
+  if (PHONE.matches) $('#myCheck').scrollIntoView({ behavior: 'smooth', block: 'start' });
+});
+$('#hideRef').addEventListener('click', () => { $('#split').classList.add('ref-hidden'); $('#showRef').hidden = false; $('#hideRef').hidden = true; });
+// two boards fit side by side only on a wide screen; elsewhere the reference starts tucked away
+function tuckReference() {
+  const tucked = innerWidth < 1900;
+  $('#split').classList.toggle('ref-hidden', tucked);
+  $('#showRef').hidden = !tucked; $('#hideRef').hidden = tucked;
+}
+$('#showRef').addEventListener('click', () => { $('#split').classList.remove('ref-hidden'); $('#showRef').hidden = true; $('#hideRef').hidden = false; });
 
 // ------------------------------------------------------------------ open
 const refData = (e) => ({ parts: e.parts, wires: e.wires.map(w => ({ ...w })), settings: { ...DEFAULT_SETTINGS(), ...structuredClone(e.settings) } });
@@ -127,32 +146,21 @@ function open(e, wantView) {
   exp = e;
   mode = 'practice';
   stopExamTimer();
-  $('#tabs').hidden = false;
+  $('#tabs').hidden = !e;
   $('[data-mt="task"]').hidden = true;
   $('[data-mt="check"]').hidden = false;
   $('#tabs [data-view="fault"]').hidden = !e;
   stopPlay();
   records = [];
   drawSide();
-  $('#side').classList.remove('is-open');
-  const tabs = $('#tabs');
-  tabs.querySelector('[data-view="overview"]').hidden = !e;
-  tabs.querySelector('[data-view="reference"]').hidden = !e;
+  side.close();
   if (!e) {
-    $('#crumbGroup').textContent = WORKBENCH ? 'Every part in one place' : 'Free breadboard';
-    $('#title').textContent = WORKBENCH ? 'Practice breadboard' : 'Free breadboard';
-    $('#aim').textContent = WORKBENCH
-      ? 'Logic chips and analog parts on one board, with a power supply, function generator, meters and scope. Run TTL chips from VAR 1 at 5 V; the function generator makes a good clock.'
-      : 'Build any analog circuit you like. Tap parts onto the breadboard, drag wires to the supply and instruments, and read the meters and scope.';
+    $('#title').textContent = 'Breadboard';
     $('#split').classList.add('ref-hidden');
     $('#showRef').hidden = true; $('#hideRef').hidden = true;
   } else {
-    $('#crumbGroup').textContent = e.group;
     $('#title').textContent = e.title;
-    $('#aim').textContent = e.aim;
-    // a phone has room for one board: start with the reference tucked away
-    $('#split').classList.toggle('ref-hidden', PHONE.matches);
-    $('#showRef').hidden = !PHONE.matches; $('#hideRef').hidden = false;
+    tuckReference();
     renderOverview(e);
     refSteps = buildSteps(e);
     refBench.setWindow(e.window);
@@ -160,7 +168,7 @@ function open(e, wantView) {
     miniBench.setWindow(e.window);
     miniBench.load(refData(e));
     colour(miniBench);
-    miniBench.board.fit();
+    miniBench.board.frame();
     renderInstruments(refBench, $('#refTry'), e.controls, true);
     renderScopePanel($('#refScope'));
   }
@@ -173,7 +181,6 @@ function open(e, wantView) {
   document.querySelector('[data-mt="steps"]').hidden = !e;
   myTab(e ? 'steps' : 'parts');
   refTab('steps');
-  document.querySelector('#tabs [data-view="practice"]').innerHTML = e ? '<span class="num">3</span>Practice' : 'Breadboard';
   setView(wantView || (e ? 'overview' : 'practice'));
 }
 
@@ -257,7 +264,7 @@ function setStep(k) {
     if (id) refBench.board.focusIds.add(id);
   }
   refBench.board.render();
-  if (stepIndex === refSteps.length || stepIndex === 0) refBench.board.fit();
+  if (stepIndex === refSteps.length || stepIndex === 0) refBench.board.frame();
   renderRefSteps();
 }
 function renderRefSteps() {
@@ -308,8 +315,8 @@ function renderInstruments(bench, host, controls, isRef) {
   const s = bench.t.settings;
   const show = (k) => !controls || controls.includes(k);
   const set = () => bench.settingsChanged();
-  const items = [el('div', { class: 'live-box', 'data-live': '1' })];
-  items.push(el('details', { class: 'howto', open: !localStorage.getItem('bn-howto-seen') ? true : null, ontoggle: () => localStorage.setItem('bn-howto-seen', '1') },
+  const items = [];
+  items.push(el('details', { class: 'howto' },
     el('summary', {}, 'How to connect the instruments'),
     el('ul', {},
       el('li', { html: '<b>Multimeter (voltage)</b>: goes across a part. Drag a wire from <i style="background:#d62b2b"></i>V to the higher-voltage side and from <i style="background:#23262a"></i>COM to the other side.' }),
@@ -355,7 +362,7 @@ function renderInstruments(bench, host, controls, isRef) {
       el('div', { class: 'tt-wrap' }, table), plot.el));
   }
   host.replaceChildren(...items);
-  liveMeters(bench, host);
+  liveMeters(bench, isRef ? $('#refLive') : $('#myLive'));
 }
 // ---- graph of the recorded readings
 const AXIS = {
@@ -399,7 +406,7 @@ function plotPanel(cols, preferred) {
     const yt = niceTicks(Math.min(0, ...pts.map(p => p[1])), Math.max(...pts.map(p => p[1])));
     const X = (v) => L + (v - xt[0]) / (xt[xt.length - 1] - xt[0]) * (w - L - R);
     const Y = (v) => h - B - (v - yt[0]) / (yt[yt.length - 1] - yt[0]) * (h - T - B);
-    g.font = '10px "IBM Plex Mono", monospace'; g.fillStyle = ink; g.strokeStyle = rule; g.lineWidth = 1;
+    g.font = '11px "Roboto Mono", monospace'; g.fillStyle = ink; g.strokeStyle = rule; g.lineWidth = 1;
     for (const v of xt) { g.beginPath(); g.moveTo(X(v), T); g.lineTo(X(v), h - B); g.stroke(); g.textAlign = 'center'; g.fillText(String(v), X(v), h - B + 13); }
     for (const v of yt) { g.beginPath(); g.moveTo(L, Y(v)); g.lineTo(w - R, Y(v)); g.stroke(); g.textAlign = 'right'; g.fillText(String(v), L - 5, Y(v) + 3); }
     g.textAlign = 'center'; g.fillText(AXIS[xKey].label, L + (w - L - R) / 2, h - 4);
@@ -415,26 +422,30 @@ function copyRecords(cols) {
   const csv = [cols.map(c => RECORD[c].label).join(','), ...records.map(r => cols.map(c => RECORD[c].fmt(r[c]).replace(/[^\d.\-eE]/g, '')).join(','))].join('\n');
   navigator.clipboard?.writeText(csv).then(() => toast('Copied. Paste it into a spreadsheet to plot.', 'ok'), () => prompt('Copy:', csv));
 }
-function liveMeters(bench, host) {
-  const box = host?.querySelector('[data-live]');
-  if (!box) return;
-  const r = bench.readings || {};
-  const cell = (k, v, cls = '') => el('div', { class: 'meter ' + cls }, el('span', {}, k), el('b', {}, v));
-  box.replaceChildren(
-    cell('Multimeter', dmmText(bench, r), 'dmm'),
-    r.acv != null ? cell('AC voltmeter', r.acvRms == null ? '—' : r.acvRms.toFixed(3) + ' V rms') : '',
-    r.aca != null ? cell('AC ammeter', r.acaRms == null ? '—' : (r.acaRms * 1000).toFixed(3) + ' mA rms') : '',
-    cell('A1', r.a1 == null ? '—' : (r.a1 * 1000).toFixed(3) + ' mA'),
-    cell('A2', r.a2 == null ? '—' : (r.a2 * 1000).toFixed(3) + ' mA'),
-    cell('CH1', r.ch1 == null ? '—' : fmtSI(r.ch1, 'V'), 'c1'),
-    cell('CH2', r.ch2 == null ? '—' : fmtSI(r.ch2, 'V'), 'c2'),
-  );
+// the strip under the board: both supplies and the multimeter always, other meters once they are wired in
+function liveMeters(bench, box) {
+  const t = bench.t, s = t.settings;
+  const r = t.parts.length || t.wires.length ? bench.readings || {} : {};
+  const cell = (k, v, lead, idle) => el('div', { class: 'meter' + (idle ? ' is-idle' : ''), style: `--lead:${lead}` }, el('span', {}, k), el('b', {}, v));
+  const mA = (v) => (v * 1000).toFixed(3) + ' mA';
+  // a moving signal reads as peak to peak: its instant value would only flicker
+  const ch = (i) => { const v = bench.buf.map(b => b[i]), pp = Math.max(...v) - Math.min(...v); return pp > 0.01 ? fmtSI(pp, 'Vpp') : fmtSI(r['ch' + i], 'V'); };
+  box.replaceChildren(...[
+    ...['var1', 'var2'].map((k, i) => cell('VAR ' + (i + 1), s.power ? s[k].toFixed(2) + ' V' : 'Off', AWIRE_COLORS.red, !s.power)),
+    cell('Multimeter', dmmText(bench, r), AWIRE_COLORS.red, r.dmm == null && r.ohm == null),
+    r.acvRms != null && cell('AC voltmeter', r.acvRms.toFixed(3) + ' V', AWIRE_COLORS.black),
+    r.acaRms != null && cell('AC ammeter', mA(r.acaRms), AWIRE_COLORS.black),
+    r.a1 != null && cell('Ammeter A1', mA(r.a1), AWIRE_COLORS.orange),
+    r.a2 != null && cell('Ammeter A2', mA(r.a2), AWIRE_COLORS.orange),
+    r.ch1 != null && cell('Scope CH1', ch(1), 'var(--ch1)'),
+    r.ch2 != null && cell('Scope CH2', ch(2), 'var(--ch2)'),
+  ].filter(Boolean));
 }
 
 function dmmText(bench, r) {
   const m = bench.t.settings.dmm || 'dcv';
-  if (m === 'ohm' || m === 'cont') return r.ohm == null ? 'not connected' : isFinite(r.ohm) ? fmtSI(r.ohm, 'Ω') + (m === 'cont' && r.ohm < 50 ? ' (beep)' : '') : 'OL (open)';
-  if (r.dmm == null) return 'not connected';
+  if (m === 'ohm' || m === 'cont') return r.ohm == null ? 'Not connected' : isFinite(r.ohm) ? fmtSI(r.ohm, 'Ω') + (m === 'cont' && r.ohm < 50 ? ' (beep)' : '') : 'OL (open)';
+  if (r.dmm == null) return 'Not connected';
   return r.dmm.toFixed(3) + (m === 'acv' ? ' V rms' : ' V');
 }
 
@@ -475,7 +486,7 @@ function renderParts() {
     ['100 nF', { type: 'C', value: 100e-9 }], ['10 µF', { type: 'CE', value: 10e-6 }],
     ['Red LED', { type: 'LED', color: 'red' }], ['Green LED', { type: 'LED', color: 'green' }], ['Blue LED', { type: 'LED', color: 'blue' }],
     ['1N4007', { type: 'D' }], ['BC547', { type: 'NPN' }], ['741', { type: 'OA' }],
-    ...(WORKBENCH ? [['555', { type: 'NE555' }], ['7400', { type: 'IC', chip: '7400' }], ['7404', { type: 'IC', chip: '7404' }], ['7408', { type: 'IC', chip: '7408' }], ['7432', { type: 'IC', chip: '7432' }]] : []),
+    ['555', { type: 'NE555' }], ['7400', { type: 'IC', chip: '7400' }], ['7404', { type: 'IC', chip: '7404' }], ['7408', { type: 'IC', chip: '7408' }], ['7432', { type: 'IC', chip: '7432' }],
   ];
   items.push(el('p', { class: 'parts-group' }, 'Common parts'), el('div', { class: 'quick' }, ...QUICK.map(([label, spec]) => el('button', {
     class: 'qp', 'aria-pressed': 'false',
@@ -517,13 +528,11 @@ function renderParts() {
     d.append(grid);
     bin.append(d);
   });
-  if (WORKBENCH) {
-    for (const fam of FAMILIES) {
-      const chips = Object.values(CHIPS).filter(c => c.family === fam);
-      const d = el('details', { class: 'side-group' }, el('summary', {}, 'Logic: ' + fam.toLowerCase(), el('span', { class: 'count' }, String(chips.length))));
-      d.append(el('div', { class: 'parts-grid', style: 'margin:4px 0 8px' }, ...chips.map(c => partButton('IC', null, null, `${c.id}  ${c.name}`, false, c.id))));
-      bin.append(d);
-    }
+  for (const fam of FAMILIES) {
+    const chips = Object.values(CHIPS).filter(c => c.family === fam);
+    const d = el('details', { class: 'side-group' }, el('summary', {}, 'Logic: ' + fam.toLowerCase(), el('span', { class: 'count' }, String(chips.length))));
+    d.append(el('div', { class: 'parts-grid', style: 'margin:4px 0 8px' }, ...chips.map(c => partButton('IC', null, null, `${c.id}  ${c.name}`, false, c.id))));
+    bin.append(d);
   }
   items.push(el('p', { class: 'parts-group' }, 'Parts bin'));
   items.push(bin);
@@ -533,7 +542,7 @@ function renderParts() {
     sw.append(el('button', { class: 'swatch' + (myBench.board.wireColor === k ? ' is-on' : ''), style: `--c:${v}`, 'aria-label': k, title: k, onclick: (e) => { myBench.board.wireColor = k; $$('.swatch', sw).forEach(b => b.classList.toggle('is-on', b === e.currentTarget)); } }));
   }
   items.push(sw);
-  items.push(el('div', { class: 'keys', style: 'margin-top:16px' }, el('p', { class: 'parts-group' }, 'How to build'), el('dl', {},
+  items.push(el('details', { class: 'howto keys', style: 'margin-top:24px' }, el('summary', {}, 'How to build'), el('dl', {},
     el('dt', {}, 'Place a part'), el('dd', {}, 'pick it, then tap a hole. Drag from hole to hole to choose the length'),
     el('dt', {}, 'Move a part'), el('dd', {}, 'drag its body to new holes'),
     el('dt', {}, 'Move one end'), el('dd', {}, 'drag a leg to any free hole. Both legs in one strip is allowed; the part is then shorted'),
@@ -658,7 +667,7 @@ function renderPracticeSteps() {
   host.replaceChildren(
     el('h3', {}, 'Build checklist'),
     el('div', { class: 'progress' }, el('span', { style: `width:${(done / exp.parts.length) * 100}%` })),
-    el('p', { class: 'hint' }, `${done} of ${exp.parts.length} parts on your board. You may place them in different holes from the reference, as long as the connections are the same. The Check tab tests the circuit electrically.`),
+    el('p', { class: 'hint' }, `${done} of ${exp.parts.length} parts on your board. You may place them in different holes from the reference, as long as the connections are the same. Check tests the circuit electrically.`),
     el('ol', { class: 'steps' }, ...partItems.map(i => el('li', { class: i.ok ? 'done' : '' }, el('span', {}, i.text))),
       ...exp.wires.map(w => el('li', {}, el('span', {}, `Wire ${describePoint(w.a)} → ${describePoint(w.b)}`)))),
     el('p', { class: 'hint', style: 'margin-top:14px' }, 'Stuck? ', el('button', { class: 'btn btn--sm', onclick: copyReference }, 'Copy the reference onto my board')),
@@ -681,7 +690,7 @@ function renderIssueBox(box) {
   $('#issueBadge').hidden = !serious;
   $('#issueBadge').textContent = serious;
   if (!box) return;
-  const key = list.map(i => i.text).join('|');
+  const key = [myBench.t.parts.length > 0, ...list.map(i => i.text)].join('|');
   if (box.dataset.key === key) return;
   box.dataset.key = key;
   box.replaceChildren(list.length ? el('ul', { class: 'issue-list' }, ...list.map(i => el('li', { class: 'lvl-' + i.level }, i.text)))
@@ -689,12 +698,12 @@ function renderIssueBox(box) {
 }
 function renderCheckPanel() {
   $('#myCheck').replaceChildren(
-    exp ? el('div', {}, el('h3', {}, 'Test your circuit'),
-      el('p', { class: 'hint' }, 'Runs your board and the reference side by side with the experiment\'s instrument settings, then compares the voltage across and current through every part.'),
-      el('button', { class: 'btn btn--primary', onclick: () => runCheck() }, 'Check my circuit'),
-      el('div', { id: 'checkOut' })) : null,
+    ...(exp ? [el('div', {}, el('h3', {}, 'Test your circuit'),
+      el('p', { class: 'hint' }, 'Check runs your board and the reference with the same instrument settings, then compares the voltage across and current through every part.'),
+      el('div', { id: 'checkOut' }))] : []),
     el('p', { class: 'panel-label' }, 'What the trainer noticed'),
     el('div', { id: 'issueBox' }));
+  renderIssues();
 }
 
 function compare(e, data) {
@@ -756,12 +765,31 @@ void parsePoint;
 
 
 // ------------------------------------------------------------------ practice board loading
+// the old Practice page kept its own board under 'bn-wb'. Put it on the free board, or in Projects
+// when the free board is in use. The old copy goes only once the new one is stored.
+function adoptPracticeBoard() {
+  let old, mine;
+  try { old = JSON.parse(localStorage.getItem('bn-wb')); mine = JSON.parse(localStorage.getItem('bn-al-free')); } catch { return; }
+  if (!old) return;
+  const used = (d) => !!(d?.parts?.length || d?.wires?.length);
+  try {
+    if (used(old) && !used(mine)) localStorage.setItem('bn-al-free', JSON.stringify(old));
+    else if (used(old)) {
+      const names = new Set(listProjects('analog').map(p => p.name));
+      let name = 'Practice board', k = 2;
+      while (names.has(name)) name = `Practice board ${k++}`;
+      if (!saveProject('analog', name, old, analogThumb(old))) return;
+      toast(`Your board from the old Practice page is in Projects as "${name}".`, 'ok');
+    }
+    localStorage.removeItem('bn-wb');
+  } catch { /* storage full: try again next time */ }
+}
 function loadPracticeBoard() {
-  myBench.storeKey = WORKBENCH ? 'bn-wb' : 'bn-al-' + (exp ? exp.id : 'free');
+  myBench.storeKey = 'bn-al-' + (exp ? exp.id : 'free');
   myBench.setWindow(exp ? exp.window : 0.01);
   myBench.board.focusIds = new Set();
   if (!myBench.restoreStored()) myBench.load({ parts: [], wires: [], settings: exp ? { ...DEFAULT_SETTINGS(), ...structuredClone(exp.settings) } : DEFAULT_SETTINGS() });
-  if (innerWidth < 760) myBench.board.focusBreadboard(); else myBench.board.fit();
+  if (innerWidth < 760) myBench.board.focusBreadboard(); else myBench.board.frame();
   document.querySelector('.coach')?.remove(); tour = null;
   // first visit to an empty free board: offer the 60-second first build
   if (FEATURES.tour && !exp && mode === 'practice' && !tourDone() && !myBench.t.parts.length && !myBench.t.wires.length && !location.hash.startsWith('#c=')) tour = startTour(myBench, { phone: PHONE.matches });
@@ -780,9 +808,7 @@ function leavePractice() {
   $('[data-mt="task"]').hidden = true;
   $('[data-mt="steps"]').hidden = !exp;
   $('[data-mt="check"]').hidden = false;
-  $('#split').classList.toggle('ref-hidden', !exp);
-  $('#showRef').hidden = true;
-  $('#hideRef').hidden = !exp;
+  tuckReference();
   loadPracticeBoard();
   renderInstruments(myBench, $('#myMeters'), null, false);
   renderPracticeSteps();
@@ -830,7 +856,6 @@ function enterFault() {
   mode = 'fault';
   myBench.storeKey = null;
   $('#split').classList.add('ref-hidden');
-  $('#showRef').hidden = false;
   $('[data-mt="steps"]').hidden = true;
   $('[data-mt="check"]').hidden = true;
   const tab = $('[data-mt="task"]');
@@ -842,7 +867,7 @@ function enterFault() {
 function newFault() {
   fault = makeFault(exp);
   myBench.board.focusIds = new Set();
-  if (fault) { myBench.load(fault.data); colour(myBench); myBench.board.fit(); }
+  if (fault) { myBench.load(fault.data); colour(myBench); myBench.board.frame(); }
   $('#saveState').textContent = '';
   renderFaultPanel();
 }
@@ -876,14 +901,11 @@ function openExam() {
   open(e, 'practice');
   mode = 'exam';
   $('#tabs').hidden = true;
-  $('#crumbGroup').textContent = 'Lab exam practice';
   $('#title').textContent = 'Lab exam practice';
-  $('#aim').textContent = 'A random experiment, an empty board and a clock. Build it from the circuit diagram, then submit.';
   $('#split').classList.add('ref-hidden');
-  $('#showRef').hidden = true; $('#hideRef').hidden = true;
   myBench.storeKey = null;
   myBench.load({ parts: [], wires: [], settings: { ...DEFAULT_SETTINGS(), ...structuredClone(e.settings) } });
-  myBench.board.fit();
+  myBench.board.frame();
   renderInstruments(myBench, $('#myMeters'), null, false);
   $('[data-mt="steps"]').hidden = true;
   $('[data-mt="check"]').hidden = true;
@@ -944,7 +966,7 @@ $('#examBtn').addEventListener('click', openExam);
 // ------------------------------------------------------------------ boot
 (function boot() {
   const q = new URLSearchParams(location.search);
-  if (WORKBENCH) { open(null, 'practice'); history.replaceState(null, '', location.pathname); return; }
+  adoptPracticeBoard();
   const e = AEXPERIMENTS.find(x => x.id === q.get('exp'));
   const v = q.get('view');
   if (q.get('exam')) openExam();

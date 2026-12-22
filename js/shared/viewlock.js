@@ -4,6 +4,7 @@
 //   move  - two-finger drag on a phone, Space + drag or middle-button drag on a computer
 // Unlocked, the board behaves as before, except a trackpad swipe pans instead of zooming.
 import { el, toast } from './site.js';
+import { icon } from './icons.js';
 
 const KEY = 'bn-viewlock';
 let locked = (() => { try { const v = localStorage.getItem(KEY); return v === null ? true : v === '1'; } catch { return true; } })();
@@ -77,13 +78,10 @@ export function addViewControls(board) {
   }, { passive: false });
 }
 
-const ICON_LOCK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="1"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
-const ICON_OPEN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="1"/><path d="M8 11V8a4 4 0 0 1 7.5-2"/></svg>';
-
 export function lockButton() {
   const btn = el('button', { class: 'tb-lock' });
   const paint = () => {
-    btn.innerHTML = `${locked ? ICON_LOCK : ICON_OPEN}<span>${locked ? 'Locked' : 'Unlocked'}</span>`;
+    btn.innerHTML = `${icon(locked ? 'lock' : 'unlock')}<span>${locked ? 'Locked' : 'Unlocked'}</span>`;
     btn.setAttribute('aria-pressed', String(locked));
     btn.title = locked
       ? 'The board stays put. Zoom: pinch, Ctrl + scroll or the buttons. Move: two fingers, or Space + drag. Click to unlock.'

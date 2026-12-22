@@ -16,7 +16,7 @@ export function drawPlot(cv, { series, xlog = false, xr, yr, xLabel = '', yLabel
   if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
   const g = cv.getContext('2d');
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
-  g.fillStyle = '#06110d'; g.fillRect(0, 0, w, h);
+  g.fillStyle = '#11140e'; g.fillRect(0, 0, w, h);
   const all = series.flatMap(s => s.pts).filter(p => Number.isFinite(p[0]) && Number.isFinite(p[1]));
   if (!all.length) return null;
   const tx = (x) => (xlog ? Math.log10(x) : x);
@@ -28,12 +28,12 @@ export function drawPlot(cv, { series, xlog = false, xr, yr, xLabel = '', yLabel
   const L = 48, R = 10, T = 10, B = 30;
   const X = (x) => L + (tx(x) - x0) / (x1 - x0 || 1) * (w - L - R);
   const Y = (y) => h - B - (y - y0) / (y1 - y0) * (h - T - B);
-  g.font = '10px "IBM Plex Mono", monospace'; g.lineWidth = 1;
-  g.strokeStyle = 'rgba(160,220,190,.12)'; g.fillStyle = 'rgba(200,230,215,.7)';
+  g.font = '11px "Roboto Mono", monospace'; g.lineWidth = 1;
+  g.strokeStyle = 'rgba(226,227,217,.12)'; g.fillStyle = 'rgba(226,227,217,.7)';
   const xt = xlog ? Array.from({ length: Math.floor(x1) - Math.ceil(x0) + 1 }, (_, i) => 10 ** (Math.ceil(x0) + i)) : niceTicks(x0, x1);
   g.textAlign = 'center';
   for (const v of xt) { const px = X(v); g.beginPath(); g.moveTo(px, T); g.lineTo(px, h - B); g.stroke(); g.fillText(fmtSI(v, xUnit).replace(' ', ''), px, h - B + 13); }
-  if (xlog) { g.strokeStyle = 'rgba(160,220,190,.05)'; for (let d = Math.floor(x0); d < x1; d++) for (let m = 2; m < 10; m++) { const v = m * 10 ** d; if (tx(v) < x0 || tx(v) > x1) continue; const px = X(v); g.beginPath(); g.moveTo(px, T); g.lineTo(px, h - B); g.stroke(); } g.strokeStyle = 'rgba(160,220,190,.12)'; }
+  if (xlog) { g.strokeStyle = 'rgba(226,227,217,.05)'; for (let d = Math.floor(x0); d < x1; d++) for (let m = 2; m < 10; m++) { const v = m * 10 ** d; if (tx(v) < x0 || tx(v) > x1) continue; const px = X(v); g.beginPath(); g.moveTo(px, T); g.lineTo(px, h - B); g.stroke(); } g.strokeStyle = 'rgba(226,227,217,.12)'; }
   g.textAlign = 'right';
   for (const v of niceTicks(y0, y1)) { const py = Y(v); g.beginPath(); g.moveTo(L, py); g.lineTo(w - R, py); g.stroke(); g.fillText(fmtSI(v, yUnit).replace(' ', ''), L - 5, py + 3); }
   g.textAlign = 'center'; g.fillText(xLabel, L + (w - L - R) / 2, h - 3);

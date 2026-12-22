@@ -1,5 +1,6 @@
 // "How it works" overlay for the benches: gestures, shortcuts and what the instruments do.
 import { el } from './site.js';
+import { icon } from './icons.js';
 
 const COMMON = {
   wires: ['Wires', 'Drag from any hole or terminal to another hole or terminal. You can also tap one end, then the other. On a phone, rest your finger for a moment before you drag: a quick swipe scrolls the page instead.'],
@@ -24,7 +25,7 @@ const LAB = {
 };
 
 export function helpButton({ lab, onTour }) {
-  const btn = el('button', { type: 'button', title: 'How the board works: gestures, shortcuts and instruments', class: 'tb-help', 'aria-label': 'Help', html: '<span aria-hidden="true">?</span>' });
+  const btn = el('button', { type: 'button', title: 'How the board works: gestures, shortcuts and instruments', class: 'tb-help', 'aria-label': 'Help', html: icon('help') });
   btn.addEventListener('click', () => {
     const dlg = el('dialog', { class: 'proj-dlg help-dlg', 'aria-label': 'How it works' });
     const close = () => { dlg.close(); dlg.remove(); };

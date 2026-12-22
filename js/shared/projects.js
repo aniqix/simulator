@@ -2,6 +2,7 @@
 // rename, duplicate, delete, and export or import a .json file. Projects live in this
 // browser's storage; a file is how a project moves to another device.
 import { el, toast } from './site.js';
+import { icon } from './icons.js';
 
 const key = (kind) => 'bn-projects-' + kind;
 export function listProjects(kind) { try { return JSON.parse(localStorage.getItem(key(kind)) || '[]'); } catch { return []; } }
@@ -24,21 +25,21 @@ export function saveProject(kind, name, data, thumb) {
 
 export function exportFile(kind, name, data) {
   const blob = new Blob([JSON.stringify({ app: 'benchnote', kind, name, version: 1, saved: new Date().toISOString(), data }, null, 1)], { type: 'application/json' });
-  const a = el('a', { href: URL.createObjectURL(blob), download: `${safeName(name)}.benchnote.json` });
+  const a = el('a', { href: URL.createObjectURL(blob), download: `${safeName(name)}.simulator.json` });
   document.body.append(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 4000);
 }
 export function parseFile(kind, text) {
   const f = JSON.parse(text);
-  if (f?.app !== 'benchnote' || !f.data) throw new Error('This is not a Benchnote project file.');
-  if (f.kind !== kind) throw new Error(`This file is a ${f.kind} project; open it in the ${f.kind === 'digital' ? 'Digital' : 'Analog'} Lab.`);
+  if (f?.app !== 'benchnote' || !f.data) throw new Error('This is not a Simulator project file.');
+  if (f.kind !== kind) throw new Error(`This file is a ${f.kind} project; open it on the ${f.kind === 'digital' ? 'Digital' : 'Breadboard'} page.`);
   return f;
 }
 
 // the toolbar button and its dialog
 export function projectsButton({ kind, getData, loadData, thumb, isEmpty }) {
   const btn = el('button', { type: 'button', title: 'Save this board under a name, open saved boards, or move them as files', class: 'tb-proj',
-    html: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h6l2 2h8v12H4z"/></svg><span>Projects</span>' });
+    html: icon('projects') + '<span>Projects</span>' });
   btn.addEventListener('click', () => openDialog({ kind, getData, loadData, thumb, isEmpty }));
   return btn;
 }
@@ -112,8 +113,8 @@ function openDialog({ kind, getData, loadData, thumb, isEmpty }) {
 
 // a small picture of a board: the case, the breadboard, wires as lines and parts as blocks
 export function thumbSVG({ w, h, board, wires, parts }) {
-  const L = [`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}"><rect width="${w}" height="${h}" fill="#1c2a30"/>`,
-    `<rect x="${board.x}" y="${board.y}" width="${board.w}" height="${board.h}" fill="#e9e4d6"/>`];
+  const L = [`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}"><rect width="${w}" height="${h}" fill="#edefe4"/>`,
+    `<rect x="${board.x}" y="${board.y}" width="${board.w}" height="${board.h}" fill="#fdfdf7"/>`];
   for (const [a, b, c] of wires) L.push(`<line x1="${a.x | 0}" y1="${a.y | 0}" x2="${b.x | 0}" y2="${b.y | 0}" stroke="${c}" stroke-width="5" stroke-linecap="round"/>`);
   for (const p of parts) L.push(`<rect x="${p.x | 0}" y="${p.y | 0}" width="${Math.max(10, p.w) | 0}" height="${Math.max(10, p.h) | 0}" fill="${p.c}"/>`);
   L.push('</svg>');

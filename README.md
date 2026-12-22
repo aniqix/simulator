@@ -1,8 +1,8 @@
-# Benchnote
+# Simulator
 
 A free virtual breadboard for electrical and electronic engineering students. Build and test any digital or analog circuit with real chips, parts and bench instruments. The most common lab experiments are included as ready-made examples.
 
-> **Based on the original [Benchnote / Hardware-Simulator](https://github.com/abeeryaseer24/Hardware-Simulator) by [Talha Yaseer Abeer](https://github.com/abeeryaseer24).** The original design and code are the original author's work, used under the MIT License. This copy is maintained by [aniqix](https://github.com/aniqix), who is extending it for university EEE courses.
+> **Based on the original [Benchnote / Hardware-Simulator](https://github.com/abeeryaseer24/Hardware-Simulator) by [Talha Yaseer Abeer](https://github.com/abeeryaseer24).** The simulation code and experiments are the original author's work, used under the MIT License. This copy has a new interface (Material Design 3) and is maintained by [aniqix](https://github.com/aniqix), who is extending it for university EEE courses.
 
 **Live site (this copy):** https://aniqix.github.io/Hardware-Simulator/
 
@@ -12,12 +12,11 @@ A free virtual breadboard for electrical and electronic engineering students. Bu
 
 | Section | What it does |
 |---|---|
-| **Practice** | The main tool: one breadboard with every part, digital chips (simulated as real driven pins) and analog parts together, plus all the bench instruments. |
-| **Digital Lab** | A free digital breadboard: 30 real 74xx chips, switches, LEDs, 7-segment display, clock, pulsers and logic probe. 29 common experiments included as ready-made examples. Also holds the **K-Map solver** (K-map, truth table, Boolean expression, minterm and maxterm input). |
-| **Analog Lab** | A free analog breadboard with a DC supply (±12 V, two variable outputs), function generator, multimeter (DC volts, true-RMS AC volts, resistance, continuity), two DC ammeters, a moving-iron AC voltmeter and AC ammeter, a two-channel oscilloscope (trigger, automatic measurements, X-Y, FFT), switches, constant-current source and potentiometer. An **Analyse** tab draws a live schematic of your board, a Bode plot and part curves. 25 common experiments included as ready-made examples. |
-| **Hardware Lab** | Experiments on real machines that can't go on a breadboard, covering the single-phase transformer and DC machines. Transformer: interactive anatomy, theory and equivalent circuit, wiring diagrams for the open-circuit, short-circuit and polarity tests (full diagram with tap-to-trace, step-by-step build, and a wire-it-yourself check), a results calculator, viva questions and a printable revision sheet. DC machines: DC machine anatomy, the 3-point starter, shunt-motor speed control and Swinburne's test, and the shunt generator's open-circuit characteristic and load test, with a speed-control explorer, a voltage build-up (critical resistance) explorer and an efficiency calculator. |
-| **Tools** | Resistor and capacitor codes, LED resistor, Ohm's law and dividers, RC/RLC, op-amp gain, 555 timer, number bases and codes. |
-| **Learn** | Breadboard basics with a pinout library (inputs and outputs listed for every chip), a printable revision sheet, and a free-form schematic sandbox. |
+| **Breadboard** | The page the site opens on: analog parts and logic chips on one board, with a DC supply (±12 V, two variable outputs), function generator, multimeter (DC volts, true-RMS AC volts, resistance, continuity), two DC ammeters, a moving-iron AC voltmeter and AC ammeter, a two-channel oscilloscope (trigger, automatic measurements, X-Y, FFT), switches, constant-current source and potentiometer. An **Analyse** tab draws a live schematic of your board, a Bode plot and part curves. 25 common experiments included as ready-made examples. |
+| **Digital** | A free digital breadboard: 30 real 74xx chips, switches, LEDs, 7-segment display, clock, pulsers and logic probe. 29 common experiments included as ready-made examples. |
+| **Schematic** | A free-form schematic sandbox. |
+| **Tools** | Resistor and capacitor codes, LED resistor, Ohm's law and dividers, RC/RLC, op-amp gain, 555 timer, number bases and codes, and the **K-map solver** (K-map, truth table, Boolean expression, minterm and maxterm input). |
+| **Reference** | Breadboard basics with a pinout library (inputs and outputs listed for every chip), a printable revision sheet, and the transformer and DC machines pages. Transformer: interactive anatomy, theory and equivalent circuit, wiring diagrams for the open-circuit, short-circuit and polarity tests (full diagram with tap-to-trace, step-by-step build, and a wire-it-yourself check), a results calculator, viva questions and a printable revision sheet. DC machines: DC machine anatomy, the 3-point starter, shunt-motor speed control and Swinburne's test, and the shunt generator's open-circuit characteristic and load test, with a speed-control explorer, a voltage build-up (critical resistance) explorer and an efficiency calculator. |
 
 ## Ready-made examples
 
@@ -25,15 +24,15 @@ The free breadboard is the main tool. On top of it, common lab experiments come 
 
 1. **Overview** – aim, theory, procedure, circuit diagram or truth table, components and expected results.
 2. **Reference build** – the circuit wired on the breadboard and running. Step through the build one part or wire at a time.
-3. **Practice** – an empty breadboard below the reference. Build it yourself, then press **Check**:
+3. **Practice** – an empty breadboard, with the reference one click away. Build it yourself, then press **Check**:
    - digital circuits are tested against every row of the truth table (or the clocked sequence);
    - analog circuits are compared with the reference part by part (voltage across and current through each component).
 
 Progress is saved in the browser, and finished experiments are ticked in the list.
 
-Every example also has **Find the fault** (one hidden mistake to track down and fix), and both labs offer **Lab exam practice** (a random task with a timer, graded on submit). Analog experiments that vary a source have an observation table with a built-in graph.
+Every example also has **Find the fault** (one hidden mistake to track down and fix), and both boards offer **Lab exam practice** (a random task with a timer, graded on submit). Analog experiments that vary a source have an observation table with a built-in graph.
 
-### Bench instruments and analysis (Analog Lab)
+### Bench instruments and analysis (Breadboard)
 
 - **Multimeter selector:** V⎓, V~ (true RMS of the AC part, like a bench DMM), Ω and continuity (beeps below 50 Ω). Resistance is measured with the meter's own 1 V test source behind 10 kΩ, so it reads true only with the power off.
 - **AC voltmeter and AC ammeter:** moving-iron pointer meters on the bottom row of the trainer, with three ranges each. They read the true RMS of the whole signal (AC and DC together) over whole cycles, the scale is crowded near zero as on the real instrument, and the needle hits the stop with "OVER" when the range is too small.
@@ -42,11 +41,11 @@ Every example also has **Find the fault** (one hidden mistake to track down and 
 - **Analyse tab:** a schematic drawn live from the breadboard with every net named and a netlist; a **Bode plot** of the board (small-signal AC analysis at the DC operating point, CH2 against CH1 or the generator, with the −3 dB points); and a **curve tracer** for resistors, diodes, LEDs, Zeners, BJTs and the MOSFET using the same part models as the board.
 - **Find the fault** can also hide a part that is open inside, which only the meters (Ω with the power off) reveal.
 
-### Projects, help and the first build
+### Projects and help
 
-- **Projects** (both benches): save the board under a name with a small picture, open, rename, duplicate or delete it, and export or import a `.benchnote.json` file to move it between devices. Projects are kept in the browser.
+- **Projects** (both benches): save the board under a name with a small picture, open, rename, duplicate or delete it, and export or import a `.simulator.json` file to move it between devices. Projects are kept in the browser.
 - **?** opens a short guide to gestures, shortcuts and instruments.
-- A **60-second first build** (resistor + LED on VAR 1, then a voltage measurement) starts on the first visit to the empty free analog board; it can be skipped and restarted from **?**.
+- The original 60-second first-build tutorial is switched off (`tour` in `js/shared/features.js`).
 
 ### Parts
 
@@ -96,7 +95,7 @@ npm install
 npm test
 ```
 
-They cover every page loading cleanly, the K-map solver, the analog solver and saving, the digital board, the Hardware Lab pages and wiring quiz, phone scrolling over the board, the AC meters, ohms, overload and burn-out, the live schematic, the Bode plot and curve tracer against textbook values, the scope's measurements, trigger and FFT, and projects, file export and import, help and the tutorial.
+They cover every page loading cleanly, the K-map solver, the analog solver and saving, the digital board, the Hardware Lab pages and wiring quiz, phone scrolling over the board, the AC meters, ohms, overload and burn-out, the live schematic, the Bode plot and curve tracer against textbook values, the scope's measurements, trigger and FFT, projects, file export and import, help, and the move of boards and links from the old pages. The tutorial tests are skipped while the tutorial is off.
 
 ## Rolling back
 
@@ -111,8 +110,7 @@ git push
 This keeps the history and leaves saved boards in the browser untouched. Single changes can also be undone one at a time:
 
 - **Phone scrolling over the board:** set `ENABLED = false` in `js/shared/touchgate.js`.
-- **Phone layout tweaks** (folded intro line, toolbar fade, slimmer bar in landscape): delete the block marked "refinements, 2026-12" at the end of `css/lab.css`.
-- **Hardware Lab:** remove its entry from `NAV` in `js/shared/site.js` and its card in `index.html`.
+- **Transformer and DC machines pages:** remove their entry from `NAV` in `js/shared/site.js`.
 
 ### The December 2026 instrument and project additions
 

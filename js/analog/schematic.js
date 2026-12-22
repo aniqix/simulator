@@ -75,7 +75,7 @@ export function renderSchematic(els) {
       const [A, B] = e.p;
       const L = Math.hypot(B[0] - A[0], B[1] - A[1]);
       const ang = Math.atan2(B[1] - A[1], B[0] - A[0]) * 180 / Math.PI;
-      const g = svg('g', { transform: `translate(${A[0]},${A[1]}) rotate(${ang})` });
+      const g = svg('g', { transform: `translate(${A[0]},${A[1]}) rotate(${ang})`, style: `--turn:${-ang}deg` });
       g.append(body(e.type, L, e));
       root.append(g);
       const txt = valueLabel(e);
