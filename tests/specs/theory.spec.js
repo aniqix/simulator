@@ -89,3 +89,32 @@ test('converters: bits, methods and sliders work', async ({ page }) => {
   await page.getByRole('button', { name: 'Flash' }).click(); await expect(say(page)).toContainText('All 15 comparators'); await expect(say(page)).toContainText('1010');
   await expectCleanText(page); w.done();
 });
+
+test('timing: flip-flops and counters follow their rules', async ({ page }) => {
+  await page.goto('theory.html');
+  const r = await page.evaluate(async () => {
+    const T = await import('/js/theory/timing.js'), b = (s) => [...s].map(Number), base = { kind: 'ripple', n: 4, mod: 16, down: false, f: 1, tp: 50 }, show = (c, n) => T.count(c, n).map(s => s.v + (s.wrong ? '!' : '')).join(' ');
+    const ff = (o) => T.flipflop({ type: 'JK', trigger: 'rise', x: b('01110001110011100'), y: b('00011100110011110'), ...o });
+    return {
+      up: show(base, 9), down: show({ ...base, down: true }, 2), mod10: show({ ...base, mod: 10 }, 10).slice(-8), sync: show({ ...base, kind: 'sync', mod: 10, down: true }, 3), ring: show({ ...base, kind: 'ring' }, 4), johnson: show({ ...base, kind: 'johnson' }, 8), fmax: T.fmax(base),
+      jk: ff({}).notes.map(n => n.words.split(',')[0]), latch: ff({ type: 'D', trigger: 'level', x: b('01011001001100110') }).q.join('').slice(0, 12), clr: ff({ async: true, pre: Array(17).fill(1), clr: Array(17).fill(0) }).q.includes(1), bad: ff({ type: 'SR', x: Array(17).fill(1), y: Array(17).fill(1) }).q.at(-1),
+    };
+  });
+  expect(r).toEqual({ up: '0 1 0! 2 3 2! 0! 4 5 4! 6 7 6! 4! 0! 8 9', down: '0 1! 3! 7! 15 14', mod10: '8! 10! 0', sync: '0 9 8 7', ring: '1 2 4 8 1', johnson: '0 1 3 7 15 14 12 8 0', fmax: 5, jk: ['set', 'Q toggles', 'reset', 'set', 'Q toggles', 'Q stays', 'Q toggles', 'reset'], latch: '001000111100', clr: false, bad: null });
+});
+
+test('timing: input waves can be changed, and the counters explain themselves', async ({ page }) => {
+  const w = watchErrors(page);
+  await at(page, 'timing');
+  const cell = page.locator('[data-at="0.2"]'), was = await cell.getAttribute('aria-label');
+  await cell.click(); await expect(cell).not.toHaveAttribute('aria-label', was);
+  await page.keyboard.press('Enter'); await expect(cell).toHaveAttribute('aria-label', was);
+  await page.keyboard.press('ArrowRight'); await expect(page.locator('[data-at="0.3"]')).toBeFocused();
+  await page.getByRole('button', { name: 'SR', exact: true }).click(); await page.getByRole('button', { name: 'Latch' }).click(); await expect(say(page)).toContainText('latch is open');
+  await page.getByRole('button', { name: 'Counter' }).click(); await expect(say(page)).toContainText('From 7 to 8 the outputs pass through 6, 4 and 0');
+  await slide(page, 'Clock', 10); await expect(say(page)).toContainText('too fast');
+  await page.getByRole('button', { name: 'Johnson' }).click(); await expect(say(page)).toContainText('8 states');
+  await expectCleanText(page);
+  await page.getByRole('link', { name: 'Open on the breadboard' }).click(); await expect(page).toHaveURL(/digital\.html\?.*exp=chaser-4017/);
+  w.done();
+});

@@ -167,6 +167,7 @@
 .th-legend .k-curve { --k: var(--outline); }
 .th-legend .k-hi { --k: var(--high); }
 .th-legend .k-lo { --k: var(--low); }
+.th-legend .k-bad { --k: var(--error); }
 .th-legend .k-shade { height: 12px; background: var(--surface-highest); }
 .th-legend .wide { height: 8px; opacity: .35; }
 .th-box { position: relative; min-height: 200px; }
@@ -189,6 +190,15 @@
 .th-hi, .th-lo { fill: none; stroke: var(--low); stroke-width: 2; }
 .th-hi { stroke: var(--high); }
 .th-more > div { max-width: 640px; }
+.th-symbol { max-width: 280px; }
+.th-bubble { fill: var(--surface); stroke: var(--outline); stroke-width: 1.5; }
+.th-cell { fill: transparent; cursor: pointer; }
+.th-cell:hover { fill: var(--on-surface); fill-opacity: .06; }
+.th-cell:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
+.th-void { fill: var(--error); fill-opacity: .24; }
+.th-state { fill: var(--surface-highest); stroke: var(--surface-low); stroke-width: 2; }
+.th-state.bad { fill: var(--error); stroke: none; }
+.th-table tr.now > * { background: var(--surface-high); }
 .th-diagram { margin-bottom: 16px; }
 .th-diagram .schem { width: 100%; max-height: 320px; }
 .th-diagram .schem .sc-val { font-size: 14px; }
@@ -234,6 +244,6 @@
   .th-page { width: calc(100% - 32px); }
   /* the picture stays in view while a slider under it moves */
   .th-fig { position: sticky; top: calc(var(--bar-h) + 4px); z-index: 4; margin: 0 -8px; padding: 4px 12px 12px; }
-  .th-table th { white-space: normal; }
+  .th-table th { width: 30%; white-space: normal; }
   .th-legend { font-size: 12px; line-height: 16px; gap: 4px 12px; }
 }
