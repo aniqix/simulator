@@ -2,7 +2,11 @@
 
 A free virtual breadboard for electrical and electronic engineering students. Build and test any digital or analog circuit with real chips, parts and bench instruments. The most common lab experiments are included as ready-made examples.
 
-**Live site:** https://abeeryaseer24.github.io/Hardware-Simulator/
+> **Based on the original [Benchnote / Hardware-Simulator](https://github.com/abeeryaseer24/Hardware-Simulator) by [Talha Yaseer Abeer](https://github.com/abeeryaseer24).** The original design and code are the original author's work, used under the MIT License. This copy is maintained by [aniqix](https://github.com/aniqix), who is extending it for university EEE courses.
+
+**Live site (this copy):** https://aniqix.github.io/Hardware-Simulator/
+
+**Original live site:** https://abeeryaseer24.github.io/Hardware-Simulator/
 
 ## Sections
 
@@ -123,6 +127,6 @@ Several of them can also be switched off without touching other code, in `js/sha
 
 ## Credits
 
-Designed and developed by **Talha Yaseer Abeer**.
+Original project designed and developed by **[Talha Yaseer Abeer](https://github.com/abeeryaseer24)**: [abeeryaseer24/Hardware-Simulator](https://github.com/abeeryaseer24/Hardware-Simulator). Changes in this copy are by [aniqix](https://github.com/aniqix); the commit history shows who wrote what.
 
-© 2026 Talha Yaseer Abeer. All rights reserved. Free to use for personal study; redistribution or reuse of the code or content requires the author's permission.
+© 2026 Md. Talha Yaseer Abeer. Released under the [MIT License](LICENSE).
