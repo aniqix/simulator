@@ -232,3 +232,27 @@ test('diode: a load too small for the formula is read from the curve', async ({ 
   await page.goto('theory.html#diode'); await page.getByRole('button', { name: 'Rectifier' }).click();
   for (const type of ['Bridge', 'Half wave']) { await page.getByRole('button', { name: type }).click(); await slide(page, 'Load R', 1.7); await expect(page.locator('.th-more:visible')).toContainText('mean of the curve'); await expectCleanText(page); }
 });
+
+test('zener: hand answers, the limits and the simulator agree', async ({ page }) => {
+  await page.goto('theory.html');
+  const r = await page.evaluate(async () => {
+    const T = await import('/js/theory/diode.js'), { Circuit, TYPES } = await import('/js/analog/engine.js'), bad = [], base = { vi: 20, r: 470, load: true, rl: 1000, vz: 10, rz: 0, izt: 0.01, izk: 0, izm: 0.03 };
+    for (const vi of [8, 15, 25, 50]) for (const r of [100, 470, 2000]) for (const rl of [100, 470, 2000, 5e4]) for (const rz of [0, 15]) for (const load of [true, false]) {
+      const s = { ...base, vi, r, rl, rz, load, izk: 0.001 }, z = T.regulate(s), l = T.zenerLimits(s), zone = vi < l.viMin ? 'low' : vi > l.viMax ? 'high' : 'ok', byLoad = (load ? rl : Infinity) < l.rlMin || l.rlMin === Infinity ? 'low' : (load ? rl : Infinity) > l.rlMax ? 'high' : 'ok';
+      if (z.zone !== zone || z.zone !== byLoad || Math.abs(z.ir - z.il - z.iz) > 1e-9) bad.push([vi, r, rl, rz, load, z.zone, zone, byLoad].join());
+    }
+    const sim = [{}, { rl: 300 }, { vi: 30, r: 1000, rl: 2000, vz: 15 }].map(o => { const s = { ...base, rz: 10, ...o }, k = T.zenerCircuit(s), c = new Circuit(); c.els = k.els.map(e => ({ ...structuredClone(TYPES[e.type].def || {}), ...structuredClone(e) })); c.dt = k.dt; c.dcOperatingPoint(); return Math.abs(c.voltageAt(k.probes[0]) - T.regulate(s).vo); });
+    const l = T.zenerLimits({ ...base, vi: 40, r: 1000, izm: 0.024 }), g = T.zenerLimits({ ...base, vi: 12, r: 500, vz: 8, rz: 20, load: false });
+    return { bad, far: Math.max(...sim), rl: [l.rlMin, l.rlMax], il: [l.ilMin * 1e3, l.ilMax * 1e3], line: g.line * 1e3, reg: g.reg };
+  });
+  expect(r.bad).toEqual([]); expect(r.far).toBeLessThan(0.05);
+  expect(r.rl[0]).toBeCloseTo(333.33, 1); expect(r.rl[1]).toBeCloseTo(1666.67, 1); expect(r.il[0]).toBeCloseTo(6, 6); expect(r.il[1]).toBeCloseTo(30, 6); expect(r.line).toBeCloseTo(38.46, 1); expect(r.reg).toBeCloseTo(19.23, 1);
+});
+
+test('zener: the page follows the load and the supply', async ({ page }) => {
+  const w = watchErrors(page);
+  await at(page, 'diode'); await page.getByRole('button', { name: 'Zener', exact: true }).click(); await expect(say(page)).toContainText('from 484 Ω to 1.63 kΩ');
+  await slide(page, 'RL', 2); await expect(say(page)).toContainText('gets no current'); await page.getByLabel('Load connected').uncheck(); await expect(say(page)).toContainText('overheats');
+  for (const by of ['Load current', 'Supply', 'Load R']) { await page.getByRole('button', { name: by, exact: true }).click(); await expect(page.locator('.th-svg:visible')).toHaveCount(2); await expectCleanText(page); }
+  await slide(page, 'Supply VI', 0); await expect(say(page)).toContainText('The supply must be at least'); await expectCleanText(page); w.done();
+});

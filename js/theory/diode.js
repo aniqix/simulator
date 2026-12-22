@@ -64,3 +64,22 @@ export function rectifierCircuit(s) {
     ...(s.cap ? [two('C', x, y, x, b, { value: s.c })] : []), W(x, y, x + 6, y), two('R', x + 6, y, x + 6, b, { value: s.r }), W(x + 6, b, x, b)],
   };
 }
+
+// ---------------------------------------------------------------- Zener regulator: R in series, the Zener across the load
+// In breakdown the Zener is a source VZ0 with rz in series, and VZ is given at the current izt. Volts, ohms, amperes.
+/** gl is the load as a conductance, il a load that takes a fixed current. */
+export function regulate(s, { vi = s.vi, gl = s.load ? 1 / s.rl : 0, il = 0 } = {}) {
+  const vz0 = s.vz - s.rz * s.izt, open = (vi / s.r - il) / (1 / s.r + gl), on = open > vz0;
+  const vo = !on ? open : s.rz ? (vi / s.r - il + vz0 / s.rz) / (1 / s.r + gl + 1 / s.rz) : vz0, ir = (vi - vo) / s.r, load = il + vo * gl, iz = on ? ir - load : 0;
+  return { vz0, on, open, vo, ir, il: load, iz, zone: !on || iz < s.izk * (1 - 1e-9) ? 'low' : iz > s.izm * (1 + 1e-9) ? 'high' : 'ok' };
+}
+/** The load and the supply for which the Zener current stays between izk and izm. */
+export function zenerLimits(s) {
+  const vz0 = s.vz - s.rz * s.izt, vk = vz0 + s.rz * s.izk, vm = vz0 + s.rz * s.izm, gl = s.load ? 1 / s.rl : 0, most = (s.vi - vk) / s.r - s.izk, least = (s.vi - vm) / s.r - s.izm, rp = 1 / (gl + 1 / (s.rz || 1e-12));
+  return { ilMax: most, ilMin: Math.max(0, least), rlMin: most > 0 ? vk / most : Infinity, rlMax: least > 0 ? vm / least : Infinity, viMin: vk + s.r * (s.izk + vk * gl), viMax: vm + s.r * (s.izm + vm * gl), line: rp / (s.r + rp), reg: s.r * s.rz / (s.r + s.rz) };
+}
+export const zenerCircuit = (s) => ({
+  v: 1, dt: 1e-4, window: 0.02, probes: [[18 * G, 4 * G]],
+  els: [two('V', 4, 14, 4, 4, { value: s.vi }), two('R', 4, 4, 12, 4, { value: s.r }), two('Z', 12, 14, 12, 4, { vz: s.vz }), W(12, 4, 18, 4), ...(s.load ? [two('R', 18, 4, 18, 14, { value: s.rl })] : []),
+    W(18, 4, 22, 4), W(4, 14, 12, 14), W(12, 14, 18, 14), W(18, 14, 22, 14), two('VM', 22, 14, 22, 4), one('GND', 4, 14)],
+});

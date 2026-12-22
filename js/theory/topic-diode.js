@@ -1,12 +1,13 @@
-// Diode circuits: a clipper with its transfer curve, a clamper, and a rectifier with its ripple.
+// Diode circuits: a clipper with its transfer curve, a clamper, a rectifier with its ripple, and a Zener regulator.
 import { el, fmtSI, slider } from '../shared/site.js';
 import { renderSchematic } from '../analog/schematic.js';
 import { seg, check, legend, worked, layout, autosize, plot, player, openSchematic, V, ohm } from './kit.js';
-import { VD, limits, clip, clipperCircuit, clamp, clamperCircuit, rectify, rippleByHand, rectifierCircuit } from './diode.js';
+import { VD, limits, clip, clipperCircuit, clamp, clamperCircuit, rectify, rippleByHand, rectifierCircuit, regulate, zenerLimits, zenerCircuit } from './diode.js';
 
 const cl = { vm: 10, r: 1000, top: true, vTop: 3, bottom: true, vBottom: 5 };
 const cm = { vm: 10, up: true, bias: 0, wave: 'sine', rc: 100 };
 const re = { vm: 12, f: 50, r: 1000, c: 100e-6, cap: true, full: false };
+const zn = { vi: 20, r: 470, load: true, rl: 1000, vz: 10, rz: 10, izt: 0.01, izk: 0.001, izm: 0.015, by: 'rl' };
 const signed = (v) => (Object.is(+v.toFixed(2), -0) ? 0 : v).toFixed(2).replace('-', '−') + ' V', at = (list, f) => list[Math.min(list.length - 1, Math.round(f * (list.length - 1)))];
 const place = (n, o) => { for (const k in o) n.setAttribute(k, o[k].toFixed(1)); };
 
@@ -86,13 +87,46 @@ function drawRectifier(box) {
   };
 }
 
+function drawZener(box) {
+  const W = box.clientWidth, small = W < 520, s = zn, z = regulate(s), lim = zenerLimits(s), mA = (i) => fmtSI(i, 'A'), any = (r) => (isFinite(r) ? ohm(r) : 'no limit');
+  // what runs along the bottom: its range, the part where the Zener regulates, and the state at one place
+  const far = isFinite(lim.rlMin) ? Math.min(isFinite(lim.rlMax) ? lim.rlMax * 1.3 : Infinity, lim.rlMin * 12) : 2000;
+  const { end, good, here, state, label, unit } = {
+    rl: { end: Math.max(far, s.load ? s.rl * 1.15 : 0), good: [lim.rlMin, lim.rlMax], here: s.load ? s.rl : null, state: (x) => regulate(s, { gl: 1 / Math.max(x, 1e-3) }), label: 'Load resistance (kΩ)', unit: 1e3 },
+    il: { end: s.vi / s.r * 1.02 || 0.01, good: lim.ilMax > 0 ? [lim.ilMin, lim.ilMax] : [Infinity, Infinity], here: z.il, state: (x) => regulate(s, { gl: 0, il: x }), label: 'Load current (mA)', unit: 1e-3 },
+    vi: { end: Math.max(Math.min(60, lim.viMax * 1.2), s.vi * 1.1, 5), good: [lim.viMin, lim.viMax], here: s.vi, state: (x) => regulate(s, { vi: x }), label: 'Supply voltage (V)', unit: 1 },
+  }[s.by];
+  const pts = Array.from({ length: 301 }, (_, k) => end * k / 300).concat(good.filter(x => x < end)).sort((a, b) => a - b).map(x => [x / unit, state(x)]), top = Math.max(s.vz * 1.35, z.vo * 1.15), iTop = Math.max(s.izm * 1.3, z.iz * 1.15, z.il * 1.15) * 1e3, m = { t: 28 };
+  const p = plot(W, small ? 176 : 248, { x: [0, end / unit], y: [0, top], m: { ...m, b: 24 }, yLabel: 'Output (V)', label: `Output voltage of the regulator, ${V(z.vo)} now` }), q = plot(W, small ? 176 : 232, { x: [0, end / unit], y: [0, iTop], m, xLabel: label, yLabel: 'Current (mA)', label: `Zener and load current, ${mA(z.iz)} and ${mA(z.il)} now` });
+  const from = good[0] / unit, to = Math.min(good[1], end) / unit; if (from < to) for (const f of [p, q]) f.add('rect', { x: f.X(from), width: f.X(to) - f.X(from), y: f.m.t, height: f.H - f.m.t - f.m.b, class: 'th-shade' }, f.g);
+  p.line(pts.map(([x, v]) => [x, v.open]), 'th-curve dash'); p.line(pts.map(([x, v]) => [x, v.vo]), 'th-b');
+  for (const [i, name, dy] of [[s.izm, 'IZM', 17], [s.izk, 'IZK', -6]]) if (i) { q.line([[0, i * 1e3], [end / unit, i * 1e3]], 'th-fermi'); q.text(W - q.m.r - 4, q.Y(i * 1e3) + dy, name, 'th-t', 'end'); }
+  q.line(pts.map(([x, v]) => [x, v.il * 1e3]), 'th-ink'); q.line(pts.map(([x, v]) => [x, v.iz * 1e3]), 'th-a');
+  if (here !== null) for (const [f, v] of [[p, z.vo], [q, z.iz * 1e3]]) { f.add('line', { x1: f.X(here / unit), x2: f.X(here / unit), y1: f.m.t, y2: f.H - f.m.b, class: 'th-drop' }); f.add('circle', { cx: f.X(here / unit), cy: f.Y(v), r: 6, class: 'th-dot q' }); }
+  const d1 = p.add('circle', { r: 4, class: 'th-dot b' }), d2 = q.add('circle', { r: 4, class: 'th-dot a' }), now = p.text(W - p.m.r, 18, '', 'th-t strong', 'end');
+  const move = (t) => { const [x, v] = at(pts, (1 - Math.cos(t / 3)) / 2); place(d1, { cx: p.X(x), cy: p.Y(Math.min(top, v.vo)) }); place(d2, { cx: q.X(x), cy: q.Y(Math.min(iTop, v.iz * 1e3)) }); now.textContent = { ok: 'regulates', low: 'Zener current too small', high: 'Zener current too large' }[v.zone]; };
+  for (const f of [p, q]) f.hover((x) => { const v = state(x * unit); return [`${label.split(' (')[0]} ${s.by === 'vi' ? V(x) : fmtSI(x * unit, s.by === 'rl' ? 'Ω' : 'A')}`, `Output ${V(v.vo)}`, `Zener ${mA(v.iz)}`, `Load ${mA(v.il)}`]; });
+  box.replaceChildren(p.root, q.root); move(4);
+  const out = !z.on ? s.load ? 'V<sub>I</sub> R<sub>L</sub> / (R + R<sub>L</sub>), Zener off' : 'V<sub>I</sub>, Zener off' : s.rz ? 'V<sub>Z0</sub> + r<sub>Z</sub> I<sub>Z</sub>' : 'V<sub>Z</sub>';
+  return {
+    move, legend: [['k-b', 'Output'], ['k-dash', 'Without the Zener'], ['k-a', 'Zener current'], ['k-ink', 'Load current'], ['k-shade', 'Regulates']], circuit: zenerCircuit(s),
+    say: z.zone === 'ok' ? `The Zener holds the output at ${V(z.vo)} and carries ${mA(z.iz)}. With this supply the load may be ${isFinite(lim.rlMax) ? `from ${ohm(lim.rlMin)} to ${ohm(lim.rlMax)}` : `anything above ${ohm(lim.rlMin)}`}.`
+      : z.zone === 'high' ? `The Zener carries ${mA(z.iz)}, more than its limit of ${mA(s.izm)}, so it overheats. A larger R, a lower supply or a heavier load takes current away from it.`
+      : `The Zener gets ${z.on ? `only ${mA(z.iz)}, less than it needs` : 'no current'}, so the output is not held and stands at ${V(z.vo)}. ${isFinite(lim.rlMin) && s.load ? `The load must be at least ${ohm(lim.rlMin)}, or the supply at least ${V(lim.viMin, 1)}.` : `The supply must be at least ${V(lim.viMin, 1)}.`}`,
+    rows: [...(s.rz ? [['V<sub>Z0</sub>', 'V<sub>Z</sub> − r<sub>Z</sub> I<sub>ZT</sub>', V(z.vz0)]] : []), ['V<sub>O</sub>', out, V(z.vo)], ['I<sub>R</sub>', '(V<sub>I</sub> − V<sub>O</sub>) / R', mA(z.ir)], ['I<sub>L</sub>', 'V<sub>O</sub> / R<sub>L</sub>', s.load ? mA(z.il) : '0 A'], ['I<sub>Z</sub>', 'I<sub>R</sub> − I<sub>L</sub>', mA(z.iz)], ['P<sub>Z</sub>', 'V<sub>O</sub> I<sub>Z</sub>', fmtSI(z.vo * z.iz, 'W')],
+      ['R<sub>L(min)</sub>', 'V<sub>O</sub> / (I<sub>R</sub> − I<sub>ZK</sub>)', isFinite(lim.rlMin) ? ohm(lim.rlMin) : 'none'], ['R<sub>L(max)</sub>', 'V<sub>O</sub> / (I<sub>R</sub> − I<sub>ZM</sub>)', any(lim.rlMax)], ['V<sub>I(min)</sub>', 'V<sub>O</sub> + R (I<sub>ZK</sub> + I<sub>L</sub>)', V(lim.viMin)], ['V<sub>I(max)</sub>', 'V<sub>O</sub> + R (I<sub>ZM</sub> + I<sub>L</sub>)', V(lim.viMax)],
+      ['ΔV<sub>O</sub> / ΔV<sub>I</sub>', '(r<sub>Z</sub> ‖ R<sub>L</sub>) / (R + r<sub>Z</sub> ‖ R<sub>L</sub>)', `${+(lim.line * 1e3).toPrecision(3)} mV/V`], ['ΔV<sub>O</sub> / ΔI<sub>L</sub>', '−(R ‖ r<sub>Z</sub>)', `${lim.reg ? '−' : ''}${+lim.reg.toPrecision(3)} mV/mA`]],
+    hint: 'The formulas for the limits use V<sub>O</sub> at that limit, V<sub>Z0</sub> + r<sub>Z</sub> I<sub>ZK</sub> or V<sub>Z0</sub> + r<sub>Z</sub> I<sub>ZM</sub>. Schematic uses a Zener set at 10 mA with its own small resistance, so its reading differs a little.',
+  };
+}
+
 export function mount(host) {
-  const draws = { clipper: drawClipper, clamper: drawClamper, rectifier: drawRectifier }, diagram = el('div', { class: 'th-diagram' }), table = el('div'), warn = el('p', { class: 'hint' }), fields = el('div');
+  const draws = { clipper: drawClipper, clamper: drawClamper, rectifier: drawRectifier, zener: drawZener }, diagram = el('div', { class: 'th-diagram' }), table = el('div'), warn = el('p', { class: 'hint' }), hint = el('p', { class: 'hint' }), fields = el('div');
   let kind = 'clipper', now = { move() {} };
   const ui = layout(host, {
-    top: seg([['clipper', 'Clipper'], ['clamper', 'Clamper'], ['rectifier', 'Rectifier']], kind, (v) => { kind = v; controls(); draw(); }, 'Circuit'),
+    top: seg([['clipper', 'Clipper'], ['clamper', 'Clamper'], ['rectifier', 'Rectifier'], ['zener', 'Zener']], kind, (v) => { kind = v; controls(); draw(); }, 'Circuit'),
     controls: [fields],
-    more: [el('div', {}, diagram, openSchematic(() => now.circuit)), el('div', {}, table, warn, el('p', { class: 'hint' }, 'Worked as on paper: a conducting diode drops exactly 0.7 V. Schematic runs the same circuit with a real 1N4007, whose drop changes a little with the current.'))],
+    more: [el('div', {}, diagram, openSchematic(() => now.circuit)), el('div', {}, table, warn, hint)],
   });
   const btn = player(ui.box, (t) => now.move(t)), set = (s, k, f = (v) => v) => (v) => { s[k] = f(v); draw(); }, again = (s, k) => (v) => { s[k] = v; controls(); draw(); };
   const volts = (label, s, k, lo, hi) => slider(label, s[k], lo, hi, 0.5, (v) => V(v, 1).replace('-', '−'), set(s, k));
@@ -101,12 +135,14 @@ export function mount(host) {
       clipper: () => [volts('Input peak Vm', cl, 'vm', 2, 20), check('D1 cuts the top', cl.top, again(cl, 'top')), ...(cl.top ? [volts('Battery V1', cl, 'vTop', 0, 15)] : []), check('D2 cuts the bottom', cl.bottom, again(cl, 'bottom')), ...(cl.bottom ? [volts('Battery V2', cl, 'vBottom', 0, 15)] : []), slider('R', cl.r, 100, 1e5, 1, ohm, set(cl, 'r'), true)],
       clamper: () => [el('div', { class: 'th-pick' }, seg([[true, 'Shift up'], [false, 'Shift down']], cm.up, set(cm, 'up'), 'Direction')), el('div', { class: 'th-pick' }, seg([['sine', 'Sine'], ['square', 'Square']], cm.wave, set(cm, 'wave'), 'Input wave')), volts('Input peak Vm', cm, 'vm', 2, 20), volts('Battery VB', cm, 'bias', -10, 10), slider('RC in periods', cm.rc, 0.2, 1000, 0.1, (v) => +v.toPrecision(3) + ' T', set(cm, 'rc'), true)],
       rectifier: () => [el('div', { class: 'th-pick' }, seg([[false, 'Half wave'], [true, 'Bridge']], re.full, set(re, 'full'), 'Rectifier')), check('Smoothing capacitor', re.cap, again(re, 'cap')), ...(re.cap ? [slider('C', re.c, 1e-6, 5e-3, 1, (v) => fmtSI(v, 'F'), set(re, 'c'), true)] : []), slider('Load R', re.r, 50, 1e4, 1, ohm, set(re, 'r'), true), volts('Input peak Vm', re, 'vm', 3, 40), slider('Frequency', re.f, 50, 400, 10, (v) => v + ' Hz', set(re, 'f'))],
+      zener: () => [el('div', { class: 'th-pick' }, el('p', { class: 'th-lab' }, 'Draw against'), seg([['rl', 'Load R'], ['il', 'Load current'], ['vi', 'Supply']], zn.by, set(zn, 'by'), 'Draw against')), slider('Supply VI', zn.vi, 0, 60, 0.5, (v) => V(v, 1), set(zn, 'vi')), slider('R', zn.r, 50, 5000, 1, ohm, set(zn, 'r'), true), check('Load connected', zn.load, again(zn, 'load')), ...(zn.load ? [slider('RL', zn.rl, 50, 1e5, 1, ohm, set(zn, 'rl'), true)] : []),
+        slider('VZ', zn.vz, 2, 30, 0.1, (v) => V(v, 1), set(zn, 'vz')), slider('VZ is given at IZT', zn.izt * 1e3, 1, 50, 1, (v) => v + ' mA', set(zn, 'izt', (v) => v / 1e3)), slider('rZ', zn.rz, 0, 30, 1, (v) => v + ' Ω', set(zn, 'rz')), slider('IZK, least Zener current', zn.izk * 1e3, 0, 10, 0.1, (v) => v + ' mA', set(zn, 'izk', (v) => v / 1e3)), slider('IZM, most Zener current', zn.izm * 1e3, 5, 200, 1, (v) => v + ' mA', set(zn, 'izm', (v) => v / 1e3))],
     }[kind]());
   }
   function draw() {
     if (!ui.box.clientWidth) return;
     now = draws[kind](ui.box);
-    ui.head.replaceChildren(legend(now.legend), btn); ui.say.textContent = now.say; warn.innerHTML = now.warn || ''; table.replaceChildren(worked(now.rows)); diagram.replaceChildren(renderSchematic(now.circuit.els));
+    ui.head.replaceChildren(legend(now.legend), btn); ui.say.textContent = now.say; warn.innerHTML = now.warn || ''; hint.innerHTML = now.hint || 'Worked as on paper: a conducting diode drops exactly 0.7 V. Schematic runs the same circuit with a real 1N4007, whose drop changes a little with the current.'; table.replaceChildren(worked(now.rows)); diagram.replaceChildren(renderSchematic(now.circuit.els));
   }
   controls(); autosize(ui.box, draw);
 }

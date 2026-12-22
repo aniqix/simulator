@@ -2,7 +2,7 @@ import { mountChrome, mountFooter, $, el } from './shared/site.js';
 
 const TOPICS = [
   { id: 'bias', group: 'Analog', title: 'Transistor bias', lead: 'Where a transistor settles, how far its output can swing, and what a different β does to it.' },
-  { id: 'diode', group: 'Analog', title: 'Diode circuits', lead: 'How diodes cut a waveform, shift it, and turn AC into DC with some ripple left.' },
+  { id: 'diode', group: 'Analog', title: 'Diode circuits', lead: 'How diodes cut a waveform, shift it, turn AC into DC, and hold a voltage steady.' },
   { id: 'junction', group: 'Analog', title: 'PN junction', lead: 'What bias and doping do to the depletion region, the barrier and the current.' },
   { id: 'mosfet', group: 'Analog', title: 'FET amplifier', lead: 'Where a MOSFET or a JFET settles on its curves, and how large a signal it can amplify.' },
   { id: 'convert', group: 'Digital', title: 'DAC and ADC', lead: 'How a code becomes a voltage, and how three converters find the code of a voltage.' },
