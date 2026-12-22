@@ -4,7 +4,7 @@ A free virtual breadboard for electrical and electronic engineering students. Bu
 
 > **Based on the original [Benchnote / Hardware-Simulator](https://github.com/abeeryaseer24/Hardware-Simulator) by [Talha Yaseer Abeer](https://github.com/abeeryaseer24).** The simulation code and experiments are the original author's work, used under the MIT License. This copy has a new interface (Material Design 3) and is maintained by [aniqix](https://github.com/aniqix), who is extending it for university EEE courses.
 
-**Live site (this copy):** https://aniqix.github.io/Hardware-Simulator/
+**Live site (this copy):** https://aniqix.github.io/simulator/
 
 **Original live site:** https://abeeryaseer24.github.io/Hardware-Simulator/
 

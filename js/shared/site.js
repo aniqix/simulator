@@ -1,7 +1,7 @@
 // Shared page chrome: navigation, theme, footer, toasts and small DOM helpers.
 import { icon } from './icons.js';
 
-const REPO = 'https://github.com/aniqix/Hardware-Simulator';
+const REPO = 'https://github.com/aniqix/simulator';
 const ORIGINAL = 'https://github.com/abeeryaseer24/Hardware-Simulator';
 
 // five destinations; one with several pages shows them as tabs at the top
