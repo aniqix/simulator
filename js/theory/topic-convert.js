@@ -99,7 +99,7 @@ export function mount(host) {
     if (!ui.box.clientWidth) return;
     now = kind === 'dac' ? drawDac(ui.box, setCode) : drawAdc(ui.box);
     ui.head.replaceChildren(legend(now.legend), ...(kind === 'adc' && a.kind === 'flash' ? [] : [btn])); ui.say.textContent = now.say; paintBits(); diagram.parentNode.hidden = kind === 'adc' && a.kind === 'flash';
-    table.replaceChildren(worked(now.rows())); diagram.replaceChildren(...kind === 'dac' ? renderSchematic(now.circuit.els) : loopDiagram());
+    table.replaceChildren(worked(now.rows())); diagram.replaceChildren(kind === 'dac' ? renderSchematic(now.circuit.els) : loopDiagram());
   }
   controls(); autosize(ui.box, draw);
 }
