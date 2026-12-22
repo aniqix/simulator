@@ -40,7 +40,7 @@ export function layout(host, { top, controls, more = [] }) {
 /** Redraw when the box changes width. A picture too tall for the screen does not stay in view on a phone. */
 export function autosize(box, draw) {
   let w = 0;
-  new ResizeObserver(() => { box.parentNode.classList.toggle('tall', box.parentNode.offsetHeight > innerHeight * 0.55); if (box.clientWidth && box.clientWidth !== w) { w = box.clientWidth; draw(); } }).observe(box);
+  new ResizeObserver(() => { if (!box.isConnected) return; box.parentNode.classList.toggle('tall', box.parentNode.offsetHeight > innerHeight * 0.55); if (box.clientWidth && box.clientWidth !== w) { w = box.clientWidth; draw(); } }).observe(box);
 }
 
 /** Axes, a hairline grid and a clipped layer to draw in. */

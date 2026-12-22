@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PSpice netlist · Simulator</title>
+  <meta name="description" content="Paste or open a PSpice netlist and run it in the browser: .OP, .DC, .AC, .TRAN, .STEP and .TF, with curves, measurements and output tables.">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Simulator">
+  <meta property="og:title" content="PSpice netlist · Simulator">
+  <meta property="og:description" content="Paste or open a PSpice netlist and run it in the browser: .OP, .DC, .AC, .TRAN, .STEP and .TF, with curves, measurements and output tables.">
+  <meta property="og:url" content="https://aniqix.github.io/simulator/netlist.html">
+  <meta property="og:image" content="https://aniqix.github.io/simulator/assets/share-card.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="A breadboard whose two probe wires turn into a yellow sine wave and a cyan rectified wave on an oscilloscope screen.">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="author" content="Talha Yaseer Abeer">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+  <meta name="theme-color" content="#f3f5e9">
+  <script>document.documentElement.dataset.theme = localStorage.getItem('bn-theme') || 'light';</script>
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Roboto+Flex:opsz,wght@8..144,400..500&family=Roboto+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/guide.css">
+  <link rel="stylesheet" href="css/netlist.css">
+</head>
+<body>
+  <main class="wrap nl-page">
+    <header class="page-head">
+      <h1>PSpice netlist</h1>
+      <p>Runs the text of a .cir file and draws the curves Probe would show. Everything is calculated in the browser.</p>
+    </header>
+    <div class="nl">
+      <section class="nl-edit" aria-label="Netlist">
+        <div class="nl-bar">
+          <button class="btn btn--primary" id="run" type="button"></button>
+          <label class="nl-pick"><span class="sr-only">Example circuit</span><select class="input" id="example"><option value="">Examples</option></select></label>
+          <label class="btn btn--ghost nl-open" title="Open .cir, .net and .lib files together">Open<input class="sr-only" id="file" type="file" multiple accept=".cir,.net,.lib,.inc,.sub,.ckt,.sp,.txt"></label>
+          <button class="btn btn--ghost" id="save" type="button">Save .cir</button>
+          <button class="btn btn--ghost" id="back" type="button" hidden>Back to my netlist</button>
+        </div>
+        <div class="nl-code"><div class="nl-lines" id="gutter" aria-hidden="true"></div><textarea id="code" wrap="off" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" aria-label="Netlist text" aria-describedby="notes"></textarea></div>
+        <div class="nl-status"><progress id="bar" max="1" value="0" hidden aria-label="Progress"></progress><span id="status" role="status"></span></div>
+        <ul class="nl-notes" id="notes" aria-live="polite"></ul>
+        <details class="nl-help">
+          <summary>What it understands</summary>
+          <dl>
+            <dt>Parts</dt><dd>R, C, L, K, V, I, D, Q, M (level 1), J, S, E, F, G, H with a gain or POLY, and X for subcircuits.</dd>
+            <dt>Sources</dt><dd>DC, AC, SIN, PULSE, PWL, EXP and SFFM.</dd>
+            <dt>Analyses</dt><dd>.OP, .DC (also nested, and over a .PARAM or model parameter), .AC, .TRAN, .STEP, .TF, .IC and .NODESET.</dd>
+            <dt>Output</dt><dd>.PROBE, .PRINT and .PLOT choose the first curves. .PRINT also writes a table.</dd>
+            <dt>Traces</dt><dd>V(2), V(1,2), V(R1:1), VCE(Q1), I(R1), IC(Q1), VDB(2), VP(2), W(R1), RMS( ), AVG( ), MAX( ), D( ), S( ), and sums or ratios of them.</dd>
+            <dt>Models</dt><dd>D1N4001, D1N4002, D1N4007, D1N4148, D1N914, D1N750, Q2N2222, Q2N3904, Q2N2907A, Q2N3906 and J2N3819 are built in, with the break-out models. Any other part needs its .MODEL line.</dd>
+            <dt>Left out</dt><dd>.FOUR, .NOISE, .MC and .TEMP, sources written with VALUE= or TABLE, transmission lines and digital parts. The temperature is 27 °C.</dd>
+          </dl>
+        </details>
+      </section>
+      <section class="nl-view" id="view" aria-label="Results"></section>
+    </div>
+  </main>
+  <script type="module" src="js/netlist.js"></script>
+</body>
+</html>

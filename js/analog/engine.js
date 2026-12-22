@@ -72,7 +72,7 @@ function onSegment(p, a, b) {
   return dot > 0 && dot < len;
 }
 
-function pnjlim(vnew, vold, vt, vcrit) {
+export function pnjlim(vnew, vold, vt, vcrit) {
   if (vnew > vcrit && Math.abs(vnew - vold) > 2 * vt) {
     if (vold > 0) {
       const arg = 1 + (vnew - vold) / vt;
@@ -82,12 +82,12 @@ function pnjlim(vnew, vold, vt, vcrit) {
   return vnew;
 }
 
-const VT = 0.0258642; // kT/q at 27 °C, PSpice's default temperature
+export const VT = 0.0258642; // kT/q at 27 °C, PSpice's default temperature
 
 // ---------------------------------------------------------------- part models
 // Parameter names and defaults are those of PSpice's .model D and .model NPN / PNP.
-const DIODE = { is: 1e-14, n: 1, rs: 0, ikf: 0, isr: 0, nr: 2, bv: 0, ibv: 1e-10, nbv: 1, ibvl: 0, nbvl: 1, tt: 0, cjo: 0, vj: 1, m: 0.5, fc: 0.5 };
-const BJT = { is: 1e-16, nf: 1, vaf: 0, ikf: 0, ise: 0, ne: 1.5, br: 1, nr: 1, var: 0, ikr: 0, isc: 0, nc: 2, rb: 0, rc: 0, re: 0, cje: 0, vje: 0.75, mje: 0.33, cjc: 0, vjc: 0.75, mjc: 0.33, tf: 0, tr: 0, fc: 0.5 };
+export const DIODE = { is: 1e-14, n: 1, rs: 0, ikf: 0, isr: 0, nr: 2, bv: 0, ibv: 1e-10, nbv: 1, ibvl: 0, nbvl: 1, tt: 0, cjo: 0, vj: 1, m: 0.5, fc: 0.5 };
+export const BJT = { is: 1e-16, nf: 1, vaf: 0, ikf: 0, ise: 0, ne: 1.5, br: 1, nr: 1, var: 0, ikr: 0, isc: 0, nc: 2, rb: 0, rc: 0, re: 0, cje: 0, vje: 0.75, mje: 0.33, cjc: 0, vjc: 0.75, mjc: 0.33, tf: 0, tr: 0, fc: 0.5 };
 const D1N4007 = { is: 14.11e-9, n: 1.984, rs: 0.03389, ikf: 94.81, bv: 1500, ibv: 10e-6, tt: 5.7e-6, cjo: 25.89e-12, vj: 0.3245, m: 0.44 };
 const BC547 = { is: 1.8e-14, vaf: 80, ikf: 0.14, cje: 13e-12, cjc: 4e-12, tf: 0.64e-9, tr: 50e-9 };
 export const BD139 = { is: 2.4e-13, vaf: 98, ikf: 1.2, cje: 293e-12, cjc: 49e-12, tf: 0.65e-9, tr: 50e-9 };
@@ -109,15 +109,15 @@ function modelOf(e) {
 // is·(exp(v/nvt) − 1) and its slope. Above 10 A the curve goes on as a straight line, so a
 // diode put straight across a supply still solves (and burns out in Realistic mode).
 const IMAX = 10;
-function junction(v, is, nvt) {
+export function junction(v, is, nvt) {
   const vmax = nvt * Math.log(IMAX / is);
   if (v <= vmax) { const ex = is * Math.exp(v / nvt); return [ex - is, ex / nvt]; }
   return [IMAX - is + (IMAX / nvt) * (v - vmax), IMAX / nvt];
 }
-const vcrit = (is, nvt) => Math.max(2 * nvt, nvt * Math.log(nvt / (Math.SQRT2 * is)));
+export const vcrit = (is, nvt) => Math.max(2 * nvt, nvt * Math.log(nvt / (Math.SQRT2 * is)));
 
 // depletion charge and capacitance
-function depletion(v, cj, vj, m, fc) {
+export function depletion(v, cj, vj, m, fc) {
   if (!cj) return [0, 0];
   if (v < fc * vj) { const a = (1 - v / vj) ** -m; return [cj * vj / (1 - m) * (1 - a * (1 - v / vj)), cj * a]; }
   const f2 = (1 - fc) ** (1 + m), f3 = 1 - fc * (1 + m), v0 = fc * vj;
@@ -125,7 +125,7 @@ function depletion(v, cj, vj, m, fc) {
 }
 
 // diode at junction voltage v: current, conductance, charge, capacitance
-function diode(v, m) {
+export function diode(v, m) {
   let [i, g] = junction(v, m.is, m.n * VT);
   if (m.ikf && i > 0) { const k = Math.sqrt(m.ikf / (m.ikf + i)); g *= k * (1 - 0.5 * i / (m.ikf + i)); i *= k; }
   const [qj, cj] = depletion(v, m.cjo, m.vj, m.m, m.fc), q = m.tt * i + qj, c = m.tt * g + cj;
@@ -141,7 +141,7 @@ function diode(v, m) {
 
 // Gummel–Poon transistor in NPN polarity. Collector and base currents, their slopes with
 // Vbe and Vbc, and the two stored charges.
-function bjt(vbe, vbc, m) {
+export function bjt(vbe, vbc, m) {
   const [f, gf] = junction(vbe, m.is, m.nf * VT), [r, gr] = junction(vbc, m.is, m.nr * VT);
   const [f2, gf2] = m.ise ? junction(vbe, m.ise, m.ne * VT) : [0, 0], [r2, gr2] = m.isc ? junction(vbc, m.isc, m.nc * VT) : [0, 0];
   const q1 = 1 / Math.max(0.05, 1 - (m.vaf ? vbc / m.vaf : 0) - (m.var ? vbe / m.var : 0));
@@ -170,7 +170,17 @@ function opamp(e, vd, y) {
 
 // TR-BDF2: a trapezoidal stage to t + γh, then a second-order backward stage to t + h
 const GAM = 2 - Math.SQRT2, ERR = 2 * (-3 * GAM * GAM + 4 * GAM - 2) / (12 * (2 - GAM));
-const NONLINEAR = /^(D|LED|Z|NPN|PNP|OA|NMOS)$/;
+const NONLINEAR = /^(D|LED|Z|NPN|PNP|OA|NMOS|DEV)$/;
+
+// Two general parts for netlists. DEV: branches between its terminals (e.pairs), where e.f(u) gives for the
+// branch voltages u the branch currents i, the slopes g[branch][voltage], and optionally a charge q and
+// capacitance c per branch. FN: a source controlled by voltages (terminals after the first two, in pairs)
+// and by the currents of the elements in e.sense; e.f(u) gives [value, slopes]. e.volts tells a voltage
+// source from a current source.
+const branches = (e, v) => e.pairs.map(([p, q]) => v(e._n[p]) - v(e._n[q]));
+const controls = (e, v, x) => { const u = []; for (let j = 2; j < e._n.length; j += 2) u.push(v(e._n[j]) - v(e._n[j + 1])); for (const s of e.sense) u.push(x[s._k]); return u; };
+// where a control enters the matrix: [[column, sign], …]
+const columns = (e, k) => { const nv = e._n.length / 2 - 1; return k < nv ? [[e._n[2 + 2 * k], 1], [e._n[3 + 2 * k], -1]] : [[e.sense[k - nv]._k, 1]]; };
 
 // Solves A·x = b in place. A is a flat n × n array. Returns the sign of its determinant, 0 if
 // it has no solution.
@@ -262,13 +272,14 @@ export class Circuit {
         const m = e._m = modelOf(e);
         e._r = []; e._i = [m.rb, m.rc, m.re].map((r, j) => { if (!r) return e._n[j]; e._r.push([e._n[j], n, r]); return n++; });
         s.be ??= {}; s.bc ??= {};
+      } else if (e.type === 'DEV') { if (e.charged) s.cs ??= e.pairs.map(() => ({}));
       } else if (e.type === 'C' || e.type === 'L' || e.type === 'OA') { s.c ??= {}; if (e.type !== 'OA') this.stores.push(e); }
     }
     this.nNodes = n;
     // extra MNA rows for the elements whose current (op-amp: output) is an unknown
     let m = n;
-    for (const e of this.els) e._k = /^(V|AC|AM|OA|L)$/.test(e.type) ? m++ : -1;
-    this.nonlinear = this.els.some(e => NONLINEAR.test(e.type));
+    for (const e of this.els) e._k = /^(V|AC|AM|OA|L)$/.test(e.type) || e.volts ? m++ : -1;
+    this.nonlinear = this.els.some(e => NONLINEAR.test(e.type) || e.nonlinear);
     this.opamps = this.els.some(e => e.type === 'OA');
     this.dynamic = this.stores.length > 0 || this.nonlinear;
     this.size = m;
@@ -307,7 +318,7 @@ export class Circuit {
       let ok = this.newton(0, 200);
       if (!ok && !this.singular) { // bring the supplies up slowly instead
         this.x.fill(0);
-        for (const e of this.els) for (const k of ['vd', 'vbe', 'vbc', 'vgs', 'vds']) delete e._st[k];
+        for (const e of this.els) for (const k of ['vd', 'vbe', 'vbc', 'vgs', 'vds', 'u']) delete e._st[k];
         for (let k = 1; k <= 20; k++) { this.scale = k / 20; ok = this.newton(0, 200); }
         this.scale = 1;
       }
@@ -326,6 +337,7 @@ export class Circuit {
   nextEdge(t) {
     let next = Infinity;
     for (const e of this.els) {
+      if (e.corner && this.tran) { next = Math.min(next, e.corner(t)); continue; }
       if (e.type !== 'AC' || !e.wave || e.wave === 'sine' || !(e.freq > 0)) continue;
       const T = 1 / e.freq / (e.wave === 'sawtooth' ? 1 : 2);
       if (T > this.dt / 32) next = Math.min(next, (Math.floor(t / T + 1e-6) + 1) * T);
@@ -334,7 +346,8 @@ export class Circuit {
   }
 
   sourceValue(e, t) {
-    if (e.type === 'V') return e.value;
+    if (e.at && this.tran) return e.at(this.dcMode ? 0 : t); // a netlist source with its own waveform
+    if (e.type === 'V' || e.type === 'I') return e.value;
     if (this.dcMode) return e.offset;
     const w = 2 * Math.PI * e.freq * t;
     const ph = (e.freq * t) % 1;
@@ -360,8 +373,9 @@ export class Circuit {
       return true;
     }
     let hmax = dt;
-    for (const e of this.els) if (e.type === 'AC' && e.freq > 0) hmax = Math.min(hmax, 1 / (40 * e.freq));
+    for (const e of this.els) if ((e.type === 'AC' || e.at) && e.freq > 0) hmax = Math.min(hmax, 1 / (40 * e.freq));
     hmax = Math.max(hmax, dt / 64);
+    const hmin = this.hmin ?? dt / 256;
     let budget = 1000;
     while (end - this.t > dt * 1e-6) {
       if (this.beforeStep?.(this)) this.fresh = true;
@@ -380,7 +394,7 @@ export class Circuit {
         // With positive feedback a long step can land on the balance point between the rails,
         // where no real op-amp stays. The determinant then has the wrong sign: go slower.
         if (ok && this.opamps && this.sign !== this.sign0 && h > 2e-8 && budget-- > 0) ratio = 64;
-        else if (ratio <= 1 || h <= dt / 256) break;
+        else if (ratio <= 1 || h <= hmin) break;
         h *= Math.max(0.1, 0.8 * ratio ** (-1 / 3));
         this.x.set(this.x0);
         for (const e of this.els) if (e._st.op) Object.assign(e._st, e._st.op);
@@ -409,7 +423,7 @@ export class Circuit {
     return this.newton(before ? t + h * (1 - 1e-9) : t + h, 30);
   }
 
-  *slots() { for (const e of this.els) { const s = e._st; if (s.c) yield s.c; if (s.be) { yield s.be; yield s.bc; } } }
+  *slots() { for (const e of this.els) { const s = e._st; if (s.c) yield s.c; if (s.be) { yield s.be; yield s.bc; } if (s.cs) yield* s.cs; } }
 
   // the part of dq/dt = a·q − past that comes from earlier in time
   past(c) {
@@ -439,7 +453,7 @@ export class Circuit {
       for (const e of this.stores) { const c = e._st.c, d = c.q - (c.mid ?? 0); c.swing = Math.max(Math.abs(d), (c.swing ?? 0) * 0.995); c.mid = (c.mid ?? 0) + 0.01 * d; }
     }
     for (const c of this.slots()) { c.q0 = c.q; c.i0 = c.i; }
-    for (const e of this.els) { const s = e._st; if (s.vd != null) s.op = { vd: s.vd }; else if (s.vbe != null) s.op = { vbe: s.vbe, vbc: s.vbc }; else if (s.vgs != null) s.op = { vgs: s.vgs, vds: s.vds }; }
+    for (const e of this.els) { const s = e._st; if (s.vd != null) s.op = { vd: s.vd }; else if (s.vbe != null) s.op = { vbe: s.vbe, vbc: s.vbc }; else if (s.vgs != null) s.op = { vgs: s.vgs, vds: s.vds }; else if (s.u) s.op = { u: s.u }; }
   }
 
   // Newton–Raphson at time t. Returns true when it converged.
@@ -459,12 +473,13 @@ export class Circuit {
           case 'R': cond(a, c, 1 / Math.max(e.value, 1e-6)); break;
           case 'DRV': { const g = 1 / e.r; addG(a, a, g); inj(a, g * e.value); break; }
           case 'VM': cond(a, c, 1e-9); break;
-          case 'I': inj(a, -e.value * (this.scale ?? 1)); inj(c, e.value * (this.scale ?? 1)); break;
+          case 'I': { const i = this.sourceValue(e, t) * (this.scale ?? 1); inj(a, -i); inj(c, i); break; }
           case 'C': { const p = this.past(s.c); cond(a, c, al * e.value); inj(a, p); inj(c, -p); break; }
           case 'L': { // v = d(L·i)/dt, with 1 µΩ so that a loop of inductors stays solvable
             const k = e._k;
             addG(a, k, 1); addG(c, k, -1); addG(k, a, 1); addG(k, c, -1);
             A[k * N + k] -= al * e.value + 1e-6; b[k] = -this.past(s.c);
+            for (const [o, M] of e.coupled || []) A[k * N + o._k] -= al * M;
             break;
           }
           case 'V': case 'AC': case 'AM': { // a = negative, c = positive
@@ -496,6 +511,26 @@ export class Circuit {
             cond(c, d, 1e-9);
             addG(c, a, m.gm); addG(c, c, m.gds); addG(c, d, -(m.gm + m.gds)); inj(c, -k0);
             addG(d, a, -m.gm); addG(d, c, -m.gds); addG(d, d, m.gm + m.gds); inj(d, k0);
+            break;
+          }
+          case 'DEV': {
+            const u = s.u ?? e.pairs.map(() => 0), m = e.f(u);
+            e.pairs.forEach(([p, q], j) => {
+              const P = e._n[p], Q = e._n[q]; let ieq = m.i[j];
+              for (let k = 0; k < u.length; k++) {
+                const g = m.g[j][k] + (s.cs && j === k ? al * m.c[j] : 0); if (!g) continue;
+                const [p2, q2] = e.pairs[k], P2 = e._n[p2], Q2 = e._n[q2]; addG(P, P2, g); addG(P, Q2, -g); addG(Q, P2, -g); addG(Q, Q2, g); ieq -= g * u[k];
+              }
+              if (s.cs) ieq += al * m.q[j] - this.past(s.cs[j]);
+              inj(P, -ieq); inj(Q, ieq);
+            });
+            break;
+          }
+          case 'FN': {
+            const u = s.u ?? controls(e, () => 0, x).map(() => 0), [f, g] = e.f(u), k = e._k; let f0 = f;
+            if (e.volts) { addG(a, k, 1); addG(c, k, -1); addG(k, a, 1); addG(k, c, -1); }
+            g.forEach((gj, j) => { f0 -= gj * u[j]; for (const [col, sign] of columns(e, j)) { if (e.volts) addG(k, col, -gj * sign); else { addG(a, col, gj * sign); addG(c, col, -gj * sign); } } });
+            if (e.volts) b[k] = f0; else { inj(a, -f0); inj(c, f0); }
             break;
           }
           case 'OA': { // in- a, in+ c, out d; the row is scaled so that the output has weight 1
@@ -530,7 +565,12 @@ export class Circuit {
           const og = s.vgs ?? 0, od = s.vds ?? 0;
           s.vgs = og + Math.max(-1, Math.min(1, v(a) - v(d) - og)); s.vds = od + Math.max(-3, Math.min(3, v(c) - v(d) - od));
           if (Math.abs(s.vgs - og) > 1e-6 || Math.abs(s.vds - od) > 1e-6) moved = true;
-        } else if (e.type === 'OA') {
+        } else if (e.type === 'DEV') {
+          const old = s.u ?? e.pairs.map(() => 0), now = branches(e, v);
+          s.u = now.map((n, k) => (e.lim ? e.lim(k, n, old[k]) : n));
+          if (s.u.some((n, k) => Math.abs(n - old[k]) > 1e-6 + 1e-6 * Math.abs(n) || Math.abs(n - now[k]) > 1e-6 + 1e-6 * Math.abs(n))) moved = true;
+        } else if (e.type === 'FN') s.u = controls(e, v, x);
+        else if (e.type === 'OA') {
           // the input stage is a tanh: limit the step in its argument unless both ends sit deep on one side
           const k = 2 * Math.PI * (e.gbw ?? 1e6) / (e.slew ?? 0.5e6), old = (s.vd ?? 0) * k, now = (v(c) - v(a)) * k;
           const far = Math.abs(now - old) > 3 && !(Math.abs(old) > 3 && Math.abs(now) > 3 && Math.sign(old) === Math.sign(now));
@@ -550,10 +590,11 @@ export class Circuit {
     for (const e of this.els) {
       const s = e._st, [a, c, d] = e._n;
       if (e.type === 'C') set(s.c, e.value * (v(a) - v(c)));
-      else if (e.type === 'L') set(s.c, e.value * x[e._k]);
+      else if (e.type === 'L') set(s.c, e.value * x[e._k] + (e.coupled ? e.coupled.reduce((q, [o, M]) => q + M * x[o._k], 0) : 0));
       else if (e.type === 'OA') set(s.c, v(d));
       else if (s.c) set(s.c, diode(s.vd ?? 0, e._m)[2]);
       else if (s.be) { const m = bjt(s.vbe ?? 0, s.vbc ?? 0, e._m); set(s.be, m.qe); set(s.bc, m.qc); }
+      else if (s.cs) { const { q } = e.f(s.u ?? e.pairs.map(() => 0)); s.cs.forEach((k, j) => set(k, q[j])); }
     }
   }
 
@@ -568,7 +609,9 @@ export class Circuit {
         case 'C': e.cur = s.c.i; break;
         case 'L': e.cur = x[e._k]; break;
         case 'V': case 'AC': case 'AM': case 'OA': e.cur = -x[e._k]; break;
-        case 'I': e.cur = e.value; break;
+        case 'I': e.cur = this.sourceValue(e, this.t); break;
+        case 'DEV': { const { i } = e.f(s.u ?? e.pairs.map(() => 0)); e.branch = i.map((k, j) => k + (s.cs?.[j].i ?? 0)); e.cur = e.branch[0]; break; }
+        case 'FN': e.cur = e.volts ? x[e._k] : e.f(controls(e, v, x))[0]; break;
         case 'D': case 'LED': case 'Z': e.cur = diode(s.vd ?? 0, e._m)[0] + (s.c.i ?? 0); break;
         case 'SW': e.cur = e.closed ? null : 0; break;
         case 'NMOS': e.cur = e.ic = nmos(s.vgs ?? 0, s.vds ?? 0, e).id; break;
@@ -614,67 +657,100 @@ function nmos(vgs, vds, e) {
 // open-loop gain, junctions and transistors their charge storage.
 export function acSweep(c, src, freqs, points) {
   if (c.dirty) c.compile();
-  const N = c.size, nn = c.nNodes;
   const idx = points.map(p => c.nodeOf(p));
-  const out = [];
-  for (const f of freqs) {
-    const w = 2 * Math.PI * f;
-    const Ar = Array.from({ length: N }, () => new Float64Array(N)), Ai = Array.from({ length: N }, () => new Float64Array(N));
-    const br = new Float64Array(N), bi = new Float64Array(N);
-    const add = (i, j, gr, gi = 0) => { if (i >= 0 && j >= 0) { Ar[i][j] += gr; Ai[i][j] += gi; } };
-    const y = (a, b, gr, gi = 0) => { add(a, a, gr, gi); add(b, b, gr, gi); add(a, b, -gr, -gi); add(b, a, -gr, -gi); };
-    for (let i = 0; i < nn; i++) Ar[i][i] += 1e-12;
-    for (const e of c.els) {
-      const [a, b, d] = e._n, s = e._st;
-      switch (e.type) {
-        case 'R': y(a, b, 1 / Math.max(e.value, 1e-6)); break;
-        case 'C': y(a, b, 0, w * e.value); break;
-        case 'L': { const k = e._k; add(a, k, 1); add(b, k, -1); add(k, a, 1); add(k, b, -1); add(k, k, -1e-6, -w * e.value); break; }
-        case 'DRV': add(a, a, 1 / e.r); break;
-        case 'VM': y(a, b, 1e-9); break;
-        case 'V': case 'AC': case 'AM': {
-          const k = e._k;
-          if (b >= 0) { Ar[b][k] += 1; Ar[k][b] += 1; }
-          if (a >= 0) { Ar[a][k] -= 1; Ar[k][a] -= 1; }
-          br[k] = e === src ? 1 : 0;
-          break;
-        }
-        case 'D': case 'LED': case 'Z': {
-          const [, g, , cap] = diode(s.vd ?? 0, e._m);
-          for (const [j, k, r] of e._r) y(j, k, 1 / r);
-          y(e._i[0], e._i[1], g, w * cap);
-          break;
-        }
-        case 'NPN': case 'PNP': {
-          const m = bjt(s.vbe ?? 0, s.vbc ?? 0, e._m), [B, C, E] = e._i;
-          for (const [j, k, r] of e._r) y(j, k, 1 / r);
-          y(B, E, m.bE, w * m.ce); y(B, C, m.bC, w * m.cc);
-          add(C, B, m.cE + m.cC + m.bC); add(C, C, -(m.cC + m.bC)); add(C, E, -m.cE);
-          add(E, B, -(m.cE + m.cC + m.bC)); add(E, C, m.cC + m.bC); add(E, E, m.cE);
-          break;
-        }
-        case 'NMOS': {
-          const m = nmos(s.vgs ?? 0, s.vds ?? 0, e);
-          y(b, d, 1e-9);
-          add(b, a, m.gm); add(b, b, m.gds); add(b, d, -(m.gm + m.gds));
-          add(d, a, -m.gm); add(d, b, -m.gds); add(d, d, m.gm + m.gds);
-          break;
-        }
-        case 'OA': {
-          // (jw + leak)·out = g·(v+ − v−)
-          const k = e._k, o = opamp(e, s.vd ?? 0, d < 0 ? 0 : c.x[d]), den = w * w + o.leak * o.leak;
-          const gRe = o.g * o.leak / den, gIm = -o.g * w / den;
-          if (d >= 0) { Ar[d][k] += 1; Ar[k][d] += 1; }
-          if (b >= 0) { Ar[k][b] -= gRe; Ai[k][b] -= gIm; }
-          if (a >= 0) { Ar[k][a] += gRe; Ai[k][a] += gIm; }
-          break;
-        }
+  return freqs.map(f => { const x = acSolve(c, f, (e) => (e === src ? [1, 0] : null)); return { f, v: idx.map(i => (x && i != null && i >= 0 ? [x.re[i], x.im[i]] : [0, 0])) }; });
+}
+
+/** The complex solution at frequency f. drive(e) gives a V, AC or I source its [real, imaginary] value; push = [p, q] sends 1 A into point p and out of q. */
+export function acSolve(c, f, drive, push) {
+  if (c.dirty) c.compile();
+  const N = c.size, nn = c.nNodes, w = 2 * Math.PI * f;
+  const Ar = Array.from({ length: N }, () => new Float64Array(N)), Ai = Array.from({ length: N }, () => new Float64Array(N));
+  const br = new Float64Array(N), bi = new Float64Array(N);
+  const add = (i, j, gr, gi = 0) => { if (i >= 0 && j >= 0) { Ar[i][j] += gr; Ai[i][j] += gi; } };
+  const y = (a, b, gr, gi = 0) => { add(a, a, gr, gi); add(b, b, gr, gi); add(a, b, -gr, -gi); add(b, a, -gr, -gi); };
+  for (let i = 0; i < nn; i++) Ar[i][i] += 1e-12;
+  for (const e of c.els) {
+    const [a, b, d] = e._n, s = e._st;
+    switch (e.type) {
+      case 'R': y(a, b, 1 / Math.max(e.value, 1e-6)); break;
+      case 'C': y(a, b, 0, w * e.value); break;
+      case 'L': { const k = e._k; add(a, k, 1); add(b, k, -1); add(k, a, 1); add(k, b, -1); add(k, k, -1e-6, -w * e.value); for (const [o, M] of e.coupled || []) add(k, o._k, 0, -w * M); break; }
+      case 'I': { const [r, i] = drive(e) || [0, 0]; if (a >= 0) { br[a] -= r; bi[a] -= i; } if (b >= 0) { br[b] += r; bi[b] += i; } break; }
+      case 'DEV': {
+        const m = e.f(s.u ?? e.pairs.map(() => 0));
+        e.pairs.forEach(([p, q], j) => e.pairs.forEach(([p2, q2], k) => { const g = m.g[j][k], cap = s.cs && j === k ? w * m.c[j] : 0, [P, Q, P2, Q2] = [p, q, p2, q2].map(t => e._n[t]); add(P, P2, g, cap); add(P, Q2, -g, -cap); add(Q, P2, -g, -cap); add(Q, Q2, g, cap); }));
+        break;
+      }
+      case 'FN': {
+        const k = e._k, g = e.f(s.u ?? controls(e, () => 0, c.x).map(() => 0))[1];
+        if (e.volts) { add(a, k, 1); add(b, k, -1); add(k, a, 1); add(k, b, -1); }
+        g.forEach((gj, j) => { for (const [col, sign] of columns(e, j)) { if (e.volts) add(k, col, -gj * sign); else { add(a, col, gj * sign); add(b, col, -gj * sign); } } });
+        break;
+      }
+      case 'DRV': add(a, a, 1 / e.r); break;
+      case 'VM': y(a, b, 1e-9); break;
+      case 'V': case 'AC': case 'AM': {
+        const k = e._k;
+        if (b >= 0) { Ar[b][k] += 1; Ar[k][b] += 1; }
+        if (a >= 0) { Ar[a][k] -= 1; Ar[k][a] -= 1; }
+        [br[k], bi[k]] = drive(e) || [0, 0];
+        break;
+      }
+      case 'D': case 'LED': case 'Z': {
+        const [, g, , cap] = diode(s.vd ?? 0, e._m);
+        for (const [j, k, r] of e._r) y(j, k, 1 / r);
+        y(e._i[0], e._i[1], g, w * cap);
+        break;
+      }
+      case 'NPN': case 'PNP': {
+        const m = bjt(s.vbe ?? 0, s.vbc ?? 0, e._m), [B, C, E] = e._i;
+        for (const [j, k, r] of e._r) y(j, k, 1 / r);
+        y(B, E, m.bE, w * m.ce); y(B, C, m.bC, w * m.cc);
+        add(C, B, m.cE + m.cC + m.bC); add(C, C, -(m.cC + m.bC)); add(C, E, -m.cE);
+        add(E, B, -(m.cE + m.cC + m.bC)); add(E, C, m.cC + m.bC); add(E, E, m.cE);
+        break;
+      }
+      case 'NMOS': {
+        const m = nmos(s.vgs ?? 0, s.vds ?? 0, e);
+        y(b, d, 1e-9);
+        add(b, a, m.gm); add(b, b, m.gds); add(b, d, -(m.gm + m.gds));
+        add(d, a, -m.gm); add(d, b, -m.gds); add(d, d, m.gm + m.gds);
+        break;
+      }
+      case 'OA': {
+        // (jw + leak)·out = g·(v+ − v−)
+        const k = e._k, o = opamp(e, s.vd ?? 0, d < 0 ? 0 : c.x[d]), den = w * w + o.leak * o.leak;
+        const gRe = o.g * o.leak / den, gIm = -o.g * w / den;
+        if (d >= 0) { Ar[d][k] += 1; Ar[k][d] += 1; }
+        if (b >= 0) { Ar[k][b] -= gRe; Ai[k][b] -= gIm; }
+        if (a >= 0) { Ar[k][a] += gRe; Ai[k][a] += gIm; }
+        break;
       }
     }
-    const x = solveComplex(Ar, Ai, br, bi);
-    out.push({ f, v: idx.map(i => (x && i != null && i >= 0 ? [x.re[i], x.im[i]] : [0, 0])) });
   }
-  return out;
+  if (push) push.forEach((p, k) => { const i = c.nodeOf(p); if (i >= 0) br[i] += k ? -1 : 1; });
+  return solveComplex(Ar, Ai, br, bi);
+}
+
+/** Currents of an element in an AC solution, as [real, imaginary]: a transistor gives [collector, base], a DEV its branches, the rest one current. */
+export function acCurrents(c, e, x, f, drive) {
+  const w = 2 * Math.PI * f, [a, b] = e._n, s = e._st, at = (i) => (i < 0 ? [0, 0] : [x.re[i], x.im[i]]);
+  const over = (p, q) => { const P = at(p), Q = at(q); return [P[0] - Q[0], P[1] - Q[1]]; }, times = ([r, i], g, cap = 0) => [r * g - i * cap, i * g + r * cap], sum = (...z) => z.reduce(([r, i], [r2, i2]) => [r + r2, i + i2], [0, 0]);
+  switch (e.type) {
+    case 'R': return [times(over(a, b), 1 / Math.max(e.value, 1e-6))];
+    case 'C': return [times(over(a, b), 0, w * e.value)];
+    case 'I': return [drive(e) || [0, 0]];
+    case 'D': { const [, g, , cap] = diode(s.vd ?? 0, e._m); return [times(over(...e._i), g, w * cap)]; }
+    case 'NPN': case 'PNP': {
+      const m = bjt(s.vbe ?? 0, s.vbc ?? 0, e._m), [B, C, E] = e._i, be = over(B, E), bc = over(B, C);
+      return [sum(times(be, m.cE), times(bc, m.cC, -w * m.cc)), sum(times(be, m.bE, w * m.ce), times(bc, m.bC, w * m.cc))];
+    }
+    case 'DEV': { const m = e.f(s.u ?? e.pairs.map(() => 0)), u = e.pairs.map(([p, q]) => over(e._n[p], e._n[q])); return e.pairs.map((_, j) => sum(...u.map((v, k) => times(v, m.g[j][k], s.cs && j === k ? w * m.c[j] : 0)))); }
+    case 'FN': if (!e.volts) return [sum(...e.f(s.u)[1].map((g, j) => times(sum(...columns(e, j).map(([col, sign]) => times(at(col), sign))), g)))];
+    // falls through
+    default: return [e._k >= 0 ? at(e._k) : [0, 0]];
+  }
 }
 
 function solveComplex(Ar, Ai, br, bi) {

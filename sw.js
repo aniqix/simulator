@@ -1,6 +1,6 @@
 // Offline support. Every page and script is stored on the first visit, so the app keeps
 // working with no internet. When online, the newest version always loads first.
-const VERSION = 'bn-31';
+const VERSION = 'bn-32';
 const FILES = [
   "./",
   "about.html",
@@ -19,6 +19,7 @@ const FILES = [
   "css/hardware.css",
   "css/kmap.css",
   "css/lab.css",
+  "css/netlist.css",
   "css/trainer.css",
   "digital.html",
   "hardware.html",
@@ -55,6 +56,16 @@ const FILES = [
   "js/hardware/transformer.js",
   "js/hardware/wiring.js",
   "js/kmap.js",
+  "js/netlist.js",
+  "js/netlist/build.js",
+  "js/netlist/devices.js",
+  "js/netlist/examples.js",
+  "js/netlist/expr.js",
+  "js/netlist/library.js",
+  "js/netlist/parse.js",
+  "js/netlist/run.js",
+  "js/netlist/traces.js",
+  "js/netlist/worker.js",
   "js/sandbox.js",
   "js/shared/boolean.js",
   "js/shared/lab-side.js",
@@ -93,6 +104,7 @@ const FILES = [
   "js/toolkit.js",
   "kmap.html",
   "logic-bench.html",
+  "netlist.html",
   "practice.html",
   "revision.html",
   "theory.html",

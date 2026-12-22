@@ -12,6 +12,7 @@ const NAV = [
   { label: 'Tools', icon: 'tools', pages: [
     { href: 'toolkit.html', label: 'Calculators', key: 'toolkit' },
     { href: 'kmap.html', label: 'K-map', key: 'kmap' },
+    { href: 'netlist.html', label: 'PSpice netlist', key: 'netlist' },
   ] },
   { label: 'Reference', icon: 'reference', pages: [
     { href: 'breadboard.html', label: 'Breadboard basics', key: 'breadboard' },
