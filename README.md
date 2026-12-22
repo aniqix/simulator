@@ -71,8 +71,8 @@ Write a module like `js/hardware/transformer.js` (id, title, group, aim and a li
 ## How the simulation works
 
 - **Digital:** the breadboard is reduced to electrical nodes; chips are evaluated until the circuit settles, with detection of output conflicts, floating inputs, unpowered or reversed chips, and oscillation.
-- **Analog:** modified nodal analysis with backward-Euler models for capacitors and inductors and Newton–Raphson iteration for diodes, BJTs and op-amps. Every circuit starts from its DC operating point.
-- **AC analysis (Bode plot):** every part is linearised at the operating point and a complex MNA system is solved at each frequency. Op-amps get a single-pole open-loop gain with a 1 MHz gain-bandwidth product; the time-domain simulation keeps its ideal op-amp.
+- **Analog:** modified nodal analysis with Newton–Raphson iteration, integrated with TR-BDF2 in steps that adapt to the circuit. Diodes and Zeners use the PSpice diode equations (recombination, high injection, breakdown, series resistance, stored charge), transistors the Gummel–Poon model, op-amps a 1 MHz gain-bandwidth product and a 0.5 V/µs slew rate. Every circuit starts from its DC operating point.
+- **AC analysis (Bode plot):** every part is linearised at the operating point and a complex MNA system is solved at each frequency. It uses the same part models as the time-domain simulation.
 - **K-map:** Quine–McCluskey plus an exact minimum cover.
 
 Plain HTML, CSS and JavaScript modules. No build step, no dependencies.

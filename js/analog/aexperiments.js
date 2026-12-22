@@ -159,7 +159,7 @@ export const AEXPERIMENTS = [
     parts: [R('b8', 'b13', 220), D('b18', 'tn19')],
     wires: [...RAILS_TOP, w('tp8', 'a8'), w('a13', 'a1in'), w('a1out', 'a18'), w('dmmV', 'c18'), w('dmmC', 'tn21')],
     schematic: [two('V', 3, 12, 3, 4, { value: 3, label: 'VAR 1' }), W(3, 4, 5, 4), two('R', 5, 4, 10, 4, { value: 220 }), two('AM', 10, 4, 14, 4, { label: 'A1' }), two('D', 14, 4, 14, 12), W(14, 12, 3, 12), one('GND', 3, 12)],
-    expect: 'At 3 V the diode drops about 0.68 V and about 10.5 mA flows.',
+    expect: 'At 3 V the diode drops about 0.69 V and about 10.5 mA flows.',
   },
   {
     id: 'half-wave', group: 'Diodes', title: 'Half-wave rectifier with filter',
@@ -179,7 +179,7 @@ export const AEXPERIMENTS = [
     parts: [R('b8', 'b14', 1000), D('c14', 'tn15')],
     wires: [w('g3', 'tn3'), w('fg', 'a8'), w('ch1', 'd8'), w('ch2', 'd14')],
     schematic: [two('AC', 4, 14, 4, 4, { amp: 5, freq: 1000, offset: 0, wave: 'sine', label: 'FG' }), W(4, 4, 8, 4), two('R', 8, 4, 14, 4, { value: 1000 }), two('D', 14, 4, 14, 14), W(14, 14, 4, 14), one('GND', 4, 14)],
-    expect: 'CH2 follows the negative half but flattens at about +0.75 V.',
+    expect: 'CH2 follows the negative half but flattens at about +0.65 V.',
   },
   {
     id: 'zener', group: 'Diodes', title: 'Zener voltage regulator',

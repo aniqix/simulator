@@ -1,5 +1,5 @@
 // Analog trainer: breadboard + bench instruments, compiled into an MNA circuit.
-import { Circuit } from './engine.js';
+import { Circuit, BD139 } from './engine.js';
 import { CHIPS } from '../digital/chips.js';
 import { COLS, ROWS, TOP_ROWS, BOT_ROWS, RAIL_ROWS, colX, holeId } from '../digital/model.js';
 
@@ -263,7 +263,7 @@ export class AnalogTrainer {
       addSource('The −12 V supply', 'm12', 'g0', { type: 'V', value: 12 });
       addSource('VAR 1', 'g0', 'var1', { type: 'V', value: s.var1 });
       addSource('VAR 2', 'g0', 'var2', { type: 'V', value: s.var2 });
-      addSource('The function generator', 'g0', 'fg', { type: 'AC', amp: s.fg.amp, freq: s.fg.freq, offset: s.fg.offset, wave: s.fg.wave });
+      if (usage.get(node('fg')) > 0) addSource('The function generator', 'g0', 'fg', { type: 'AC', amp: s.fg.amp, freq: s.fg.freq, offset: s.fg.offset, wave: s.fg.wave });
       if ((usage.get(node('ccp')) || 0) > 0 && (usage.get(node('ccn')) || 0) > 0) els.push({ type: 'I', value: s.cc, p: [P('ccn'), P('ccp')] });
     }
     const dmm = { type: 'VM', p: [P('dmmC'), P('dmmV')] };
@@ -326,7 +326,7 @@ export class AnalogTrainer {
         case 'LED': e = { type: 'LED', color: p.color, p: [P(h[0]), P(h[1])] }; break;
         case 'Z': e = { type: 'Z', vz: p.value, p: [P(h[0]), P(h[1])] }; break;
         case 'NPN': case 'PNP': e = { type: p.type, beta: 150, p: [P(h[1])], terms: [P(h[1]), P(h[0]), P(h[2])] }; break; // holes: C, B, E
-        case 'BD139': e = { type: 'NPN', beta: 100, p: [P(h[2])], terms: [P(h[2]), P(h[1]), P(h[0])] }; break; // holes: E, C, B
+        case 'BD139': e = { type: 'NPN', beta: 100, m: BD139, p: [P(h[2])], terms: [P(h[2]), P(h[1]), P(h[0])] }; break; // holes: E, C, B
         case 'IRF540': e = { type: 'NMOS', k: 2, vt: 3, p: [P(h[0])], terms: [P(h[0]), P(h[1]), P(h[2])] }; break; // holes: G, D, S
         case 'LM358': {
           const vpos = supplyAt(h[7]), vneg = supplyAt(h[3]);
@@ -345,12 +345,13 @@ export class AnalogTrainer {
           const st = { q: 0 };
           const V = (hole) => c.voltageAt(P(hole)) ?? 0;
           behaviors.push(() => {
-            const g = V(h[0]), vcc = V(h[7]) - g, ref = V(h[4]) - g;
+            const g = V(h[0]), vcc = V(h[7]) - g, ref = V(h[4]) - g, was = st.q;
             if (resetWired && V(h[3]) - g < 0.7) st.q = 0;
             else if (V(h[1]) - g < ref / 2) st.q = 1;
             else if (V(h[5]) - g > ref) st.q = 0;
             out.value = st.q ? Math.max(0, vcc - 1.5) : 0.1;
             dis.value = st.q ? 1e9 : 5;
+            return st.q !== was;
           });
           e = out;
           break;
@@ -363,15 +364,15 @@ export class AnalogTrainer {
           for (const op of def.out) { drv[op] = { type: 'DRV', value: 0, r: 1e9, p: [P(H(op))] }; els.push(drv[op]); }
           const chipState = {};
           const V = (hole) => c.voltageAt(P(hole)) ?? 0;
-          let warned = false;
           behaviors.push(() => {
             const g = V(H(def.gnd)), vcc = V(H(def.vcc)) - g;
-            if (vcc < 4) { for (const op of def.out) { drv[op].r = 1e9; drv[op].value = 0; } return; }
+            if (vcc < 4) { for (const op of def.out) { drv[op].r = 1e9; drv[op].value = 0; } return false; }
             const read = (pin) => ((usage.get(node(H(pin))) || 0) <= 1 ? 1 : V(H(pin)) - g > 1.4 ? 1 : 0);
             const o = def.eval(read, chipState);
             const hi = g + Math.min(vcc - 0.6, 4.4), lo = g + 0.15;
-            for (const op of def.out) { drv[op].r = 30; drv[op].value = o[op] ? hi : lo; }
-            void warned;
+            let jumped = false;
+            for (const op of def.out) { const v = o[op] ? hi : lo; if (drv[op].r !== 30 || Math.abs(drv[op].value - v) > 1) jumped = true; drv[op].r = 30; drv[op].value = v; }
+            return jumped;
           });
           if (!s.power || supplyAt(H(def.vcc)) == null || node(H(def.gnd)) !== gndRoot) issues.push({ level: 'warn', text: `${p.ref} (${partLabel(p)}) has no power. Pin ${def.vcc} goes to +5 V and pin ${def.gnd} to GND.` });
           else if (supplyAt(H(def.vcc)) > 5.5) issues.push({ level: 'bad', text: `${p.ref} (${partLabel(p)}) is on ${supplyAt(H(def.vcc))} V. TTL chips need 5 V; set the supply to 5 V.` });
@@ -385,6 +386,7 @@ export class AnalogTrainer {
           behaviors.push(() => {
             out.value = Math.max(0, Math.min(5, V(h[0]) - V(h[1]) - 2));
             draw.value = Math.max(0, out.cur ?? 0) + 0.005;
+            return false;
           });
           e = out;
           break;
@@ -405,7 +407,7 @@ export class AnalogTrainer {
     this.potEls = potEls;
     this.compileIssues = issues;
     c.els = els;
-    c.beforeStep = behaviors.length ? () => behaviors.forEach(f => f()) : null;
+    c.beforeStep = behaviors.length ? () => behaviors.map(f => f()).some(Boolean) : null; // true when an output jumped
     c.dt = this.window / 600;
     c.reset();
     c.dcOperatingPoint();

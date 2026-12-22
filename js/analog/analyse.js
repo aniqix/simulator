@@ -4,7 +4,7 @@
 import { el, fmtSI } from '../shared/site.js';
 import { boardSchematic } from './liveschem.js';
 import { AnalogTrainer, partLabel } from './atrainer.js';
-import { Circuit, acSweep } from './engine.js';
+import { Circuit, acSweep, BD139 } from './engine.js';
 import { drawPlot } from './plot.js';
 
 const cols = (host) => Math.max(2, Math.min(4, Math.floor((host.clientWidth || 300) / 150)));
@@ -90,7 +90,7 @@ function model(p) {
     case 'Z': return { type: 'Z', vz: p.value ?? 5.1 };
     case 'NPN': return { type: 'NPN', beta: 150 };
     case 'PNP': return { type: 'PNP', beta: 150 };
-    case 'BD139': return { type: 'NPN', beta: 100 };
+    case 'BD139': return { type: 'NPN', beta: 100, m: BD139 };
     case 'IRF540': return { type: 'NMOS', k: 2, vt: 3 };
   }
   return null;

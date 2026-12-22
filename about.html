@@ -53,13 +53,13 @@
 
     <section class="g-sec">
       <h2>How it calculates</h2>
-      <p>The digital board is reduced to electrical nodes, and every chip is evaluated until the circuit settles. The analog board is solved with modified nodal analysis and Newton-Raphson iteration, the methods SPICE uses, with simpler device models.</p>
+      <p>The digital board is reduced to electrical nodes, and every chip is evaluated until the circuit settles. The analog board is solved with modified nodal analysis and Newton-Raphson iteration, the methods SPICE uses. Its diode and transistor equations are the ones in PSpice, and its time steps adapt to the circuit.</p>
       <h3>Where it differs from a real bench</h3>
       <ul class="g-list">
         <li>Parts are ideal, with no temperature change and no loose wires. Realistic mode on the Breadboard adds tolerance, meter error and parts that burn out.</li>
-        <li>Ringing in an RLC circuit dies out faster than it should.</li>
-        <li>Transistors have no Early effect, and diodes and transistors have no junction capacitance.</li>
-        <li>The 741 has no slew-rate limit.</li>
+        <li>Everything stays at 27 °C, so nothing drifts as it warms up.</li>
+        <li>Op-amps have a bandwidth and a slew rate, but no input offset, no bias current and no output current limit.</li>
+        <li>Inductors have no winding resistance and never saturate, and the MOSFET switches without any delay.</li>
       </ul>
       <p>Use it to understand and rehearse, and trust your instruments in the lab.</p>
     </section>
