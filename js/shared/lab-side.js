@@ -1,4 +1,4 @@
-// The experiment list and the sheet it slides in on.
+// The experiment list, the sheet it slides in on, and the bar over a locked reference board.
 import { el, $ } from './site.js';
 import { icon } from './icons.js';
 
@@ -43,4 +43,11 @@ export function bindSheet() {
   $('#sideClose').addEventListener('click', () => side.close());
   side.addEventListener('click', (e) => { if (e.target === side) side.close(); });
   return side;
+}
+
+/** Says that the board is locked and offers to open it for editing. */
+export function lockBar(host, onUnlock) {
+  host.closest('.pane').prepend(el('div', { class: 'lock-bar' }, el('span', { class: 'lock-bar__icon', html: icon('lock') }), el('strong', {}, 'Locked circuit'),
+    el('span', { class: 'lock-bar__hint' }, 'Unlock it to change or add parts on your Practice board'),
+    el('button', { class: 'btn btn--sm btn--primary', type: 'button', onclick: onUnlock }, 'Unlock and edit')));
 }

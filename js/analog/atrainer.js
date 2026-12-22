@@ -220,7 +220,8 @@ export class AnalogTrainer {
     this.parts = []; this.wires = [];
     for (const p of d.parts || []) if (PARTS[p.type] && (p.type !== 'IC' || CHIPS[p.chip])) this.addPart(p);
     for (const w of d.wires || []) if (parsePoint(w.a) && parsePoint(w.b)) this.addWire(w.a, w.b, w.color || 'blue');
-    this.settings = Object.assign(DEFAULT_SETTINGS(), structuredClone(d.settings || {}));
+    // the same object stays in use: the Instruments panel holds on to it
+    this.settings = Object.assign(this.settings, DEFAULT_SETTINGS(), structuredClone(d.settings || {}));
     this.dirty = true;
   }
 

@@ -1,5 +1,5 @@
 import { mountChrome, toast, $, $$, el, fmtSI, parseSI } from './shared/site.js';
-import { renderSide, bindSheet, markDone } from './shared/lab-side.js';
+import { renderSide, bindSheet, markDone, lockBar } from './shared/lab-side.js';
 import { listProjects, saveProject } from './shared/projects.js';
 import { AnalogBench, aBenchToolbar, analogThumb } from './analog/abench.js';
 import { AnalogTrainer, PARTS, LED_RGB, partLabel, partKey, describePoint, fingerprint, DEFAULT_SETTINGS, parsePoint, DIP8, THREE, LEG_NAMES, DIP_PINS, CHIPS, isDip } from './analog/atrainer.js';
@@ -31,7 +31,7 @@ const refBench = new AnalogBench($('#refHost'), {
   readonly: true, notify,
   onSelect: (sel, b) => { if (sel?.kind === 'part') { inspect(sel, b, $('#refInspect')); refTab('inspect'); } },
   onHover: (h, b) => hoverStatus(h, b, $('#refStatus')),
-  onChange: (b, why) => { if (why === 'tick') { liveMeters(b, $('#refLive')); drawScope(b, $('#refScope')); } },
+  onChange: (b, why) => { if (why === 'tick') { liveMeters(b, $('#refLive')); drawScope(b, $('#refScope')); } if (why === 'load') renderInstruments(b, $('#refTry'), exp.controls, true); },
 });
 const miniBench = new AnalogBench($('#miniHost'), { readonly: true, notify });
 const PHONE = matchMedia('(max-width: 760px)');
@@ -45,6 +45,7 @@ const myBench = new AnalogBench($('#myHost'), {
   onHover: (h, b) => hoverStatus(h, b, $('#myStatus')),
   onChange: (b, why) => {
     if (why === 'tick') { liveMeters(b, $('#myLive')); drawScope(b, $('#myScope')); renderIssues(); if (tour?.active) tour.update(); return; }
+    if (why === 'load') renderInstruments(b, $('#myMeters'), null, false);
     if (why !== 'settings') { renderPracticeSteps(); renderIssues(); $('#saveState').textContent = myBench.storeKey ? 'Saved on this device' : ''; }
     liveMeters(b, $('#myLive'));
     analyse?.refresh();
@@ -162,13 +163,11 @@ function open(e, wantView) {
     miniBench.load(refData(e));
     colour(miniBench);
     miniBench.board.frame();
-    renderInstruments(refBench, $('#refTry'), e.controls, true);
     renderScopePanel($('#refScope'));
   }
   loadPracticeBoard();
   renderParts();
   renderPracticeSteps();
-  renderInstruments(myBench, $('#myMeters'), e ? null : null, false);
   renderScopePanel($('#myScope'));
   renderCheckPanel();
   document.querySelector('[data-mt="steps"]').hidden = !e;
@@ -544,7 +543,7 @@ function renderParts() {
     el('dt', {}, 'Wire'), el('dd', {}, 'drag from any free hole or terminal to another'),
     el('dt', {}, 'Remove'), el('dd', {}, 'right-click, or select and press Del. On a phone, tap it and use Delete'),
     el('dt', {}, 'On a phone'), el('dd', {}, 'the part waits as a preview: drag its ends to adjust, then tap Place'),
-    el('dt', {}, 'Locked board'), el('dd', {}, 'stray swipes never move it. Zoom with a pinch, Ctrl + scroll or + / −. Move it with two fingers, or Space + drag. The lock button turns this off'))));
+    el('dt', {}, 'Locked view'), el('dd', {}, 'stray swipes never move it. Zoom with a pinch, Ctrl + scroll or + / −. Move it with two fingers, or Space + drag. The lock button turns this off'))));
   host.replaceChildren(...items);
 }
 function partButton(type, value, color, label, withValue, chip) {
@@ -673,6 +672,18 @@ function copyReference() {
   myBench.save();
   toast('Reference copied. Ctrl+Z restores your own wiring.');
 }
+
+// What a locked board shows, instrument settings included, becomes the user's own copy.
+function unlock(bench) {
+  if ((myBench.t.parts.length || myBench.t.wires.length) && !confirm('Replace the circuit on your Practice board with this one? Undo brings yours back.')) return;
+  const data = bench.t.serialize();
+  setView('practice');
+  myBench.load(data, { fresh: false });
+  myBench.save();
+  toast('Unlocked. This copy is yours, so change anything.');
+}
+lockBar($('#refHost'), () => unlock(refBench));
+lockBar($('#miniHost'), () => unlock(miniBench));
 
 function renderIssues() {
   for (const box of $$('#issueBox, #issueBoxF')) renderIssueBox(box);
@@ -803,7 +814,6 @@ function leavePractice() {
   $('[data-mt="check"]').hidden = false;
   tuckReference();
   loadPracticeBoard();
-  renderInstruments(myBench, $('#myMeters'), null, false);
   renderPracticeSteps();
   renderCheckPanel();
   myTab(exp ? 'steps' : 'parts');
@@ -899,7 +909,6 @@ function openExam() {
   myBench.storeKey = null;
   myBench.load({ parts: [], wires: [], settings: { ...DEFAULT_SETTINGS(), ...structuredClone(e.settings) } });
   myBench.board.frame();
-  renderInstruments(myBench, $('#myMeters'), null, false);
   $('[data-mt="steps"]').hidden = true;
   $('[data-mt="check"]').hidden = true;
   const tab = $('[data-mt="task"]');

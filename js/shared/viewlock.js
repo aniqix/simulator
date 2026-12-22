@@ -81,18 +81,18 @@ export function addViewControls(board) {
 export function lockButton() {
   const btn = el('button', { class: 'tb-lock' });
   const paint = () => {
-    btn.innerHTML = `${icon(locked ? 'lock' : 'unlock')}<span>${locked ? 'Locked' : 'Unlocked'}</span>`;
+    btn.innerHTML = `${icon(locked ? 'lock' : 'unlock')}<span>${locked ? 'View locked' : 'View free'}</span>`;
     btn.setAttribute('aria-pressed', String(locked));
     btn.title = locked
-      ? 'The board stays put. Zoom: pinch, Ctrl + scroll or the buttons. Move: two fingers, or Space + drag. Click to unlock.'
-      : 'Swipes and drags move the board. Click to lock it in place.';
+      ? 'The board stays put. Zoom: pinch, Ctrl + scroll or the buttons. Move: two fingers, or Space + drag. Click to free the view.'
+      : 'Swipes and drags move the board. Click to hold the view still.';
   };
   paint();
   btn.addEventListener('click', () => {
     setLocked(!locked);
     toast(locked
-      ? (touchDevice() ? 'Board locked. Pinch to zoom, two fingers to move.' : 'Board locked. Pinch or Ctrl + scroll to zoom, Space + drag to move.')
-      : 'Board unlocked. Drag an empty spot or swipe to move it.');
+      ? (touchDevice() ? 'View locked. Pinch to zoom, two fingers to move.' : 'View locked. Pinch or Ctrl + scroll to zoom, Space + drag to move.')
+      : 'View free. Drag an empty spot or swipe to move it.');
   });
   document.addEventListener('viewlockchange', paint);
   return btn;

@@ -5,7 +5,7 @@ import { icon } from './icons.js';
 const COMMON = {
   wires: ['Wires', 'Drag from any hole or terminal to another hole or terminal. You can also tap one end, then the other. On a phone, rest your finger for a moment before you drag: a quick swipe scrolls the page instead.'],
   edit: ['Editing', 'Tap a part or wire to select it. Drag a part\'s body to move it, or drag one leg to move that end. Delete removes what is selected (the Delete key, or Delete in the bar under the board). Undo is Ctrl+Z, redo Ctrl+Y, and Esc cancels what you are placing.'],
-  view: ['Moving around', 'Zoom with a pinch, Ctrl + scroll or the zoom buttons. Move the view with two fingers, or hold Space and drag. While "Locked" is on, the board stays put when you scroll the page. "Board" zooms to the breadboard and "Whole kit" shows the whole trainer.'],
+  view: ['Moving around', 'Zoom with a pinch, Ctrl + scroll or the zoom buttons. Move the view with two fingers, or hold Space and drag. While "View locked" is on, the board stays put when you scroll the page. "Board" zooms to the breadboard and "Whole kit" shows the whole trainer.'],
   save: ['Saving', 'Your board is saved on this device as you work. Projects keeps named copies with a picture, and can export a file to move a project to another device. Share makes a link anyone can open.'],
 };
 const LAB = {

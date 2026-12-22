@@ -79,7 +79,7 @@ export class AnalogBench {
     this.buf = [];
     this.board.render();
     this.snapshot();
-    this.onChange(this);
+    this.onChange(this, 'load');
   }
   restoreStored() {
     if (!this.storeKey) return false;

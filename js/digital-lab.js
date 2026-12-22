@@ -1,5 +1,5 @@
 import { mountChrome, toast, $, $$, el } from './shared/site.js';
-import { renderSide, bindSheet, markDone } from './shared/lab-side.js';
+import { renderSide, bindSheet, markDone, lockBar } from './shared/lab-side.js';
 import { CHIPS, FAMILIES } from './digital/chips.js';
 import { describePoint, parsePoint, pinHole, PADS, Trainer, holeId, baseNode } from './digital/model.js';
 import { WIRE_COLORS } from './digital/board.js';
@@ -414,6 +414,17 @@ function copyReference() {
   myBench.board.focusBreadboard();
   toast('Reference copied. Ctrl+Z puts your own wiring back.');
 }
+
+// What a locked board shows, switches included, becomes the user's own copy.
+function unlock(bench) {
+  if ((myBench.trainer.chips.length || myBench.trainer.wires.length) && !confirm('Replace the circuit on your Practice board with this one? Undo brings yours back.')) return;
+  const data = bench.trainer.serialize();
+  setView('practice');
+  myBench.load(data, { fresh: false });
+  toast('Unlocked. This copy is yours, so change anything.');
+}
+lockBar($('#refHost'), () => unlock(refBench));
+lockBar($('#miniHost'), () => unlock(miniBench));
 
 // ------------------------------------------------------------------ practice: check
 function renderIssues() {
