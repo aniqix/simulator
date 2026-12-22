@@ -146,3 +146,44 @@ test('state machines: the page follows the pattern, the machine and the input', 
   const cell = page.locator('[data-at="0.6"]'); await cell.click(); await expect(cell).toHaveAttribute('aria-label', /: 0$/); await expect(say(page)).toContainText('never contains 1101');
   await expectCleanText(page); w.done();
 });
+
+test('gates: TTL works as in the book, CMOS paths never fight, fan-out follows the data sheet', async ({ page }) => {
+  await page.goto('theory.html');
+  const r = await page.evaluate(async () => {
+    const T = await import('/js/theory/logic.js'), fan = (d, l) => { const i = T.interfacing(d, l); return [i.fanout, +i.nmh.toFixed(2), +i.nml.toFixed(2)]; };
+    const cmos = []; for (const g of ['NOT', 'NAND', 'NOR']) for (const a of [0, 1]) for (const b of [0, 1]) { const { x, p, n } = T.cmos(g, a, b), up = g === 'NAND' ? p.some(Boolean) : p.every(Boolean), down = g === 'NAND' ? n.every(Boolean) : n.some(Boolean); if (up === down || up !== !!x) cmos.push([g, a, b]); }
+    return { low: [T.ttlNand(1, 1, 10)].map(q => [q.v.B1, q.v.C2, q.v.X, q.on.Q2, q.on.Q3, q.on.Q4])[0], high: [[0, 0], [0, 1], [1, 0]].map(([a, b]) => { const q = T.ttlNand(a, b, 10); return [q.v.X, q.on.Q2, q.on.Q3, q.on.Q4]; }), cmos, fan: [fan('74', '74'), fan('74LS', '74LS'), fan('74LS', '74'), fan('74LS', '74HC')] };
+  });
+  expect(r.low[0]).toBeGreaterThan(1.8); expect(r.low[0]).toBeLessThan(2.2); expect(r.low[1]).toBeLessThan(0.9); expect(r.low[2]).toBeLessThan(0.4); expect(r.low.slice(3)).toEqual([true, false, true]);
+  for (const h of r.high) { expect(h[0]).toBeGreaterThan(2.4); expect(h.slice(1)).toEqual([false, true, false]); }
+  expect(r.cmos).toEqual([]); expect(r.fan).toEqual([[10, 0.4, 0.4], [20, 0.7, 0.3], [5, 0.7, 0.3], [400, -0.8, 0.5]]);
+});
+
+test('gates: inputs, gates and families change the page', async ({ page }) => {
+  const w = watchErrors(page);
+  await page.goto('theory.html#logic'); await expect(page.locator('.th-ckt:visible')).toBeVisible();
+  await expect(say(page)).toContainText('turns Q4 on'); await page.getByRole('button', { name: /^A/ }).click(); await expect(say(page)).toContainText('Q3 pulls the output up');
+  await page.getByRole('button', { name: 'CMOS' }).click(); await expect(say(page)).toContainText('X is 1'); await page.getByRole('button', { name: 'NOR' }).click(); await expect(say(page)).toContainText('X is 0');
+  await page.getByRole('button', { name: 'NOT' }).click(); await expect(page.locator('.th-bits:visible button:visible')).toHaveCount(1);
+  await page.getByRole('button', { name: 'Levels and fan-out' }).click(); await expect(say(page)).toContainText('up to 20'); await slide(page, 'Gates it drives', 25); await expect(say(page)).toContainText('too many');
+  await page.getByRole('group', { name: 'Drives inputs of' }).getByRole('button', { name: '74HC', exact: true }).click(); await expect(say(page)).toContainText('do not work together');
+  await expectCleanText(page); w.done();
+});
+
+test('PLA: the connections make the functions asked for', async ({ page }) => {
+  const w = watchErrors(page);
+  await page.goto('theory.html#pla'); await expect(page.locator('.th-ckt:visible')).toBeVisible();
+  const bad = await page.evaluate(async () => {
+    const T = await import('/js/theory/pla.js'), bad = [], bits = (m) => [m >> 2 & 1, m >> 1 & 1, m & 1], ones = (f) => Array.from({ length: 8 }, (_, m) => m).filter(m => f >> m & 1);
+    for (let f = 0; f < 256; f++) for (const g of [0, 255, f ^ 255, (f * 37 + 11) & 255]) { const t = T.program(ones(f), ones(g)); for (let m = 0; m < 8; m++) if (T.outputOf(t, 0, bits(m)) !== (f >> m & 1) || T.outputOf(t, 1, bits(m)) !== (g >> m & 1)) bad.push([f, g, m]); }
+    if (T.program([0], [0, 1, 3]).length !== 2) bad.push('A′B′C′ is not shared');
+    return bad;
+  });
+  expect(bad).toEqual([]);
+  await expect(say(page)).toContainText('4 product terms, 2 of them shared');
+  await page.getByLabel('F1', { exact: true }).fill('A ^ B'); await expect(say(page)).toContainText("F1 = A′B + AB′"); await expect(page.getByLabel('F1', { exact: true })).toHaveValue('A ^ B');
+  await page.getByLabel('F1', { exact: true }).fill('A +'); await expect(page.getByText('not a complete expression')).toBeVisible();
+  await page.getByLabel('F1', { exact: true }).fill('D'); await expect(page.getByText('Use only A, B and C.')).toBeVisible();
+  await page.getByLabel('F1', { exact: true }).fill('A'); const spot = page.locator('[data-at="5.4"]'); await spot.click(); await page.locator('[data-at="5.6"]').click(); await expect(say(page)).toContainText('F1 = A + C'); await expect(page.getByLabel('F1', { exact: true })).toHaveValue('A + C');
+  await expectCleanText(page); w.done();
+});

@@ -4,7 +4,7 @@ import { icon } from '../shared/icons.js';
 import { niceTicks } from '../analog/plot.js';
 
 let ids = 0;
-export const V = (v, d = 2) => v.toFixed(d) + ' V', ohm = (v) => fmtSI(v, 'Ω');
+export const V = (v, d = 2) => v.toFixed(d) + ' V', ohm = (v) => fmtSI(v, 'Ω');
 const minus = (v) => String(v).replace('-', '−');
 
 /** One choice out of a few. options: [[value, text]] */
@@ -70,15 +70,19 @@ export function plot(W, H, { x: [x0, x1], y: [y0, y1], xLabel = '', yLabel = '',
   return { root, X, Y, W, H, m, g, add, text, line, hover };
 }
 
+/** Arrow keys move between the drawn cells of a grid, Enter and Space use the one in focus. */
+export function gridKeys(e, box, row, col, act) {
+  const go = { ArrowRight: [0, 1], ArrowLeft: [0, -1], ArrowDown: [1, 0], ArrowUp: [-1, 0] }[e.key];
+  if (go) box.querySelector(`[data-at="${row + go[0]}.${col + go[1]}"]`)?.focus(); else if (e.key === ' ' || e.key === 'Enter') act(); else return;
+  e.preventDefault();
+}
+
 /** Makes a drawn input wave clickable, and reachable with Tab and the arrow keys. span(k) gives the start and end of part k. */
 export function inputWave(p, box, { row, y, h, name, values, span, toggle }) {
   values.forEach((v, k) => {
     const [a, b] = span(k), at = `${row}.${k}`, cell = p.add('rect', { x: p.X(a), y: p.Y(y) + 1, width: p.X(b) - p.X(a), height: h - 2, class: 'th-cell', role: 'button', tabindex: k ? -1 : 0, 'data-at': at, 'aria-label': `${name}, part ${k + 1} of ${values.length}: ${v}` });
     cell.addEventListener('click', () => toggle(values, k, at));
-    cell.addEventListener('keydown', (e) => {
-      const go = { ArrowRight: [0, 1], ArrowLeft: [0, -1], ArrowDown: [1, 0], ArrowUp: [-1, 0] }[e.key];
-      if (go) { box.querySelector(`[data-at="${row + go[0]}.${k + go[1]}"]`)?.focus(); e.preventDefault(); } else if (e.key === ' ' || e.key === 'Enter') { toggle(values, k, at); e.preventDefault(); }
-    });
+    cell.addEventListener('keydown', (e) => gridKeys(e, box, row, k, () => toggle(values, k, at)));
   });
 }
 

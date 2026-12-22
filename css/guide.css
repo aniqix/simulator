@@ -168,6 +168,9 @@
 .th-legend .k-hi { --k: var(--high); }
 .th-legend .k-lo { --k: var(--low); }
 .th-legend .k-bad { --k: var(--error); }
+.th-legend .k-flow { height: 0; border-top: 4px dotted var(--a); border-radius: 0; background: none; }
+.th-legend .k-on { width: 12px; height: 12px; border: 2px solid var(--primary); border-radius: 50%; background: var(--secondary-container); }
+.th-legend .k-point { width: 10px; height: 10px; background: var(--on-surface); }
 .th-legend .k-shade { height: 12px; background: var(--surface-highest); }
 .th-legend .wide { height: 8px; opacity: .35; }
 .th-box { position: relative; min-height: 200px; }
@@ -198,7 +201,7 @@
 .th-void { fill: var(--error); fill-opacity: .24; }
 .th-state { fill: var(--surface-highest); stroke: var(--surface-low); stroke-width: 2; }
 .th-state.bad { fill: var(--error); stroke: none; }
-.th-table tr.now > * { background: var(--surface-high); }
+:is(.th-table, .th-sheet) tr.now > * { background: var(--surface-high); }
 .th-node { fill: var(--surface-highest); stroke: var(--outline); stroke-width: 1.5; }
 .th-node.now { fill: var(--secondary-container); stroke: var(--primary); stroke-width: 2; }
 .th-name { fill: var(--on-surface); font-size: 14px; font-weight: 500; }
@@ -208,6 +211,25 @@
 .th-h { margin: 0 0 8px; font-size: 16px; line-height: 24px; font-weight: 500; }
 .th-scroll { overflow-x: auto; margin-bottom: 24px; }
 .th-sheet :is(td, th) { padding-inline: 8px; white-space: nowrap; }
+.th-bits.two { grid-template-columns: repeat(2, 1fr); }
+.th-bits.three { grid-template-columns: repeat(3, 1fr); }
+.th-idle { fill: none; stroke: var(--outline-variant); stroke-width: 1.5; }
+.th-point { fill: var(--outline); }
+.th-point.on { fill: var(--on-surface); }
+.th-ckt { display: block; width: 100%; max-width: 640px; margin: 0 auto; overflow: visible; }
+.th-ckt .sc-w, .th-ckt .sc-s { stroke-width: 1.5; }
+.th-ckt .sc-w { fill: none; }
+.th-ckt .sc-s.thick { stroke-width: 3; }
+.th-ckt .sc-s.on { stroke: var(--primary); }
+.th-ckt .sc-s.faint { opacity: .4; }
+.th-ckt .th-t { font-size: 11px; stroke-width: 3px; }
+.th-v { fill: var(--on-surface); font: 500 11px var(--mono); paint-order: stroke; stroke: var(--surface-low); stroke-width: 3px; }
+.th-flow { fill: none; stroke: var(--a); stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 0 13; }
+.th-high { fill: var(--high); fill-opacity: .28; }
+.th-low { fill: var(--low); fill-opacity: .28; }
+.th-fill { fill: var(--b); }
+.th-over { fill: var(--error); }
+.th-limit { stroke: var(--on-surface); stroke-width: 1.5; }
 .th-diagram { margin-bottom: 16px; }
 .th-diagram .schem { width: 100%; max-height: 320px; }
 .th-diagram .schem .sc-val { font-size: 14px; }
@@ -255,5 +277,6 @@
   .th-fig { position: sticky; top: calc(var(--bar-h) + 4px); z-index: 4; margin: 0 -8px; padding: 4px 12px 12px; }
   .th-fig.tall { position: relative; top: 0; }
   .th-table th { width: 30%; white-space: normal; }
+  .th-ckt :is(.th-t, .th-l), .th-v { font-size: 15px; }
   .th-legend { font-size: 12px; line-height: 16px; gap: 4px 12px; }
 }
