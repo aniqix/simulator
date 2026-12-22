@@ -63,3 +63,29 @@ test('diode: the three circuits open and react', async ({ page }) => {
   await page.getByLabel('Smoothing capacitor').uncheck(); await expect(say(page)).toContainText('twice');
   await expectCleanText(page); w.done();
 });
+
+test('converters: DAC agrees with the simulator, the three ADCs agree with each other', async ({ page }) => {
+  await page.goto('theory.html');
+  const [far, bad] = await page.evaluate(async () => {
+    const T = await import('/js/theory/convert.js'), { Circuit, TYPES } = await import('/js/analog/engine.js'); let far = 0; const bad = [];
+    for (const s of [{ ladder: true, vref: 5, err: 0 }, { ladder: false, vref: 5, err: 0 }, { ladder: false, vref: 4, err: 0.18 }]) for (let code = 0; code < 16; code++) {
+      const k = T.dacCircuit({ ...s, code }), c = new Circuit(); c.els = k.els.map(e => ({ ...structuredClone(TYPES[e.type].def || {}), ...structuredClone(e) })); c.dt = k.dt; c.dcOperatingPoint(); far = Math.max(far, Math.abs(-c.voltageAt(k.probes[0]) - T.dac(s, code)));
+    }
+    for (let va = 0; va <= 10; va += 0.37) for (let n = 2; n <= 8; n++) { const a = { va, n, vref: 10 }, s = T.sar(a).at(-1).code, f = T.flash(a), r = T.ramp(a); if (s !== f || r < f || r > f + 1) bad.push([va, n, s, f, r]); }
+    return [far, bad];
+  });
+  expect(far).toBeLessThan(0.01); expect(bad).toEqual([]);
+});
+
+test('converters: bits, methods and sliders work', async ({ page }) => {
+  const w = watchErrors(page);
+  await at(page, 'convert');
+  const vo = page.locator('.th-table:visible tr').first();
+  await page.getByRole('button', { name: 'D3' }).click(); const v1 = await vo.innerText(); await page.waitForTimeout(900); expect(await vo.innerText()).toBe(v1); // choosing a bit stops the count
+  await page.getByRole('button', { name: 'D3' }).click(); expect(await vo.innerText()).not.toBe(v1);
+  await page.getByRole('button', { name: 'Weighted' }).click(); await slide(page, 'Error of the top bit resistor', 18); await expect(say(page)).toContainText('from 7 to 8 goes down');
+  await page.getByRole('button', { name: 'ADC', exact: true }).click(); await expect(say(page)).toContainText('always takes 4 clocks');
+  await page.getByRole('button', { name: 'Ramp' }).click(); await expect(say(page)).toContainText('after 11 clocks'); await slide(page, 'Bits n', 8); await expect(say(page)).toContainText('up to 255');
+  await page.getByRole('button', { name: 'Flash' }).click(); await expect(say(page)).toContainText('All 15 comparators'); await expect(say(page)).toContainText('1010');
+  await expectCleanText(page); w.done();
+});

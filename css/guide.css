@@ -164,6 +164,9 @@
 .th-legend .k-a { --k: var(--a); }
 .th-legend .k-b { --k: var(--b); }
 .th-legend .k-ink { --k: var(--on-surface); }
+.th-legend .k-curve { --k: var(--outline); }
+.th-legend .k-hi { --k: var(--high); }
+.th-legend .k-lo { --k: var(--low); }
 .th-legend .k-shade { height: 12px; background: var(--surface-highest); }
 .th-legend .wide { height: 8px; opacity: .35; }
 .th-box { position: relative; min-height: 200px; }
@@ -173,6 +176,19 @@
 .th-side .sw-tog { margin: 0 0 16px; }
 .th-say { margin: 0; font-size: 16px; line-height: 24px; }
 .th-more { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 24px 40px; align-items: start; padding: 16px 0 40px; }
+.th-bits { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 16px; }
+.th-bits button { display: grid; justify-items: center; min-height: 56px; padding: 8px 0; border: 1px solid var(--outline-variant); border-radius: var(--r-sm); background: none; color: var(--on-surface-variant); font: 400 12px/16px var(--font); cursor: pointer; }
+.th-bits b { color: var(--low); font: 500 16px/24px var(--mono); }
+.th-bits [aria-pressed="true"] b { color: var(--high); }
+.th-bits button:hover { background: var(--surface-high); }
+.th-blocks { display: block; width: 100%; max-width: 520px; }
+.th-block { fill: var(--surface-highest); stroke: var(--outline-variant); }
+.th-blocks .th-t { stroke: none; }
+.th-comp { fill: none; stroke: var(--low); stroke-width: 1.5; }
+.th-comp.on { stroke: var(--high); }
+.th-hi, .th-lo { fill: none; stroke: var(--low); stroke-width: 2; }
+.th-hi { stroke: var(--high); }
+.th-more > div { max-width: 640px; }
 .th-diagram { margin-bottom: 16px; }
 .th-diagram .schem { width: 100%; max-height: 320px; }
 .th-diagram .schem .sc-val { font-size: 14px; }
@@ -185,6 +201,7 @@
 .th-n, .th-l, .th-t { fill: var(--on-surface-variant); font: 400 12px var(--font); font-variant-numeric: tabular-nums; }
 .th-t { font-size: 13px; paint-order: stroke; stroke: var(--surface-low); stroke-width: 4px; stroke-linejoin: round; }
 .th-t.strong { fill: var(--on-surface); font-weight: 500; }
+.th-code { fill: var(--on-surface); font: 500 16px var(--mono); }
 .th-t.bad { fill: var(--error); }
 .th-shade { fill: var(--surface-highest); }
 .th-link { fill: none; }

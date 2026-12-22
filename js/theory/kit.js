@@ -74,7 +74,7 @@ export function player(box, frame) {
   const paint = () => { btn.innerHTML = icon(on ? 'pause' : 'play'); btn.title = on ? 'Pause' : 'Play'; btn.setAttribute('aria-label', btn.title); };
   const tick = (now) => { if (on && box.offsetParent) { t += Math.min(0.1, (now - last) / 1000); frame(t); } last = now; requestAnimationFrame(tick); };
   paint(); requestAnimationFrame(tick);
-  return btn;
+  return Object.assign(btn, { stop: () => { on = false; paint(); } });
 }
 
 /** A button that opens a circuit on the Schematic page. */
