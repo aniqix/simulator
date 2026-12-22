@@ -50,7 +50,7 @@ const PARTS = {
       g.append(svg('path', { d: `M${x + 26},${my} q7,-14 14,0 t14,0`, class: 'hw-sym', fill: 'none' }));
     }
     g.append(line([[x + 80, Y1], [x + 92, Y1]], 'hw-lead'), line([[x + 80, Y2], [x + 92, Y2]], 'hw-lead'));
-    return { g, name: p.name || 'Supply', title: [p.label || '1-φ AC supply', p.sub || '230 V, 50 Hz'], tx: x + 40, ty: Y1 - 58,
+    return { g, name: p.name || 'Supply', title: [p.label || '1-φ AC supply', p.sub || '230 V, 50 Hz'], tx: x + 40, ty: Y1 - 64,
       terms: p.dc
         ? { L: T(x + 92, Y1, '+', -16, -12, 'end', '+'), N: T(x + 92, Y2, '−', -16, 24, 'end', '−') }
         : { L: T(x + 92, Y1, 'L', -16, -12, 'end'), N: T(x + 92, Y2, 'N', -16, 24, 'end') } };
@@ -68,7 +68,7 @@ const PARTS = {
     }
     g.append(line([[x + 78, Y1 - 8], [x + 78, Y2 - 8]], 'hw-mech'));
     g.append(txt(x + 30, Y1 + 24, 'fuse', 'hw-t hw-t--s'));
-    return { g, name: 'Switch', title: ['DPST switch', 'with fuses'], tx: x + 55, ty: Y1 - 58,
+    return { g, name: 'Switch', title: ['DPST switch', 'with fuses'], tx: x + 55, ty: Y1 - 64,
       terms: { inL: T(x, Y1, 'in', 4, -14, 'start', 'in L'), inN: T(x, Y2, 'in', 4, 26, 'start', 'in N'), outL: T(x + 110, Y1, 'out', -4, -14, 'end', 'out L'), outN: T(x + 110, Y2, 'out', -4, 26, 'end', 'out N') } };
   },
   variac(p) {
@@ -80,8 +80,8 @@ const PARTS = {
     g.append(line([[cx, Y2], [x + 140, Y2]], 'hw-lead'));
     g.append(line([[x + 140, Y1], [x + 100, Y1], [x + 100, mid - 20], [cx + 18, mid - 20]], 'hw-lead'));
     g.append(svg('path', { d: `M${cx + 14},${mid - 20} l9,-5 v10 z`, class: 'hw-arrow' }));
-    g.append(txt(x + 104, mid + 30, '0–270 V', 'hw-t hw-t--s', 'start'));
-    return { g, name: 'Variac', title: ['Variac', '1-φ auto-transformer'], tx: x + 70, ty: Y1 - 58,
+    g.append(txt(x + 134, mid + 30, '0–270 V', 'hw-t hw-t--s', 'end'));
+    return { g, name: 'Variac', title: ['Variac', '1-φ auto-transformer'], tx: x + 70, ty: Y1 - 64,
       terms: { inL: T(x, Y1, 'in L', 4, -14), inN: T(x, Y2, 'in N', 4, 26), outL: T(x + 140, Y1, 'out', -4, -14, 'end', 'output'), outN: T(x + 140, Y2, 'com', -4, 26, 'end', 'common') } };
   },
   meter(p) {
@@ -108,7 +108,7 @@ const PARTS = {
     g.append(hcoil(x + 52, x + 108, y + 98, 4));
     g.append(line([[x + 108, y + 98], [x + 120, y + 98], [x + 120, y + 142]], 'hw-lead'));
     g.append(txt(x + 80, Y1 + 30, 'CC', 'hw-t hw-t--s'), txt(x + 80, y + 124, 'PC', 'hw-t hw-t--s'));
-    return { g, name: 'Wattmeter', title: ['Wattmeter', p.range || ''], tx: x + 80, ty: Y1 - 58,
+    return { g, name: 'Wattmeter', title: ['Wattmeter', p.range || ''], tx: x + 80, ty: Y1 - 64,
       terms: { M: T(x - 12, Y1, 'M', -4, -14, 'end'), L: T(x + 172, Y1, 'L', 4, -14), C: T(x + 40, y + 142, 'C', -10, 6, 'end'), V: T(x + 120, y + 142, 'V', 10, 6) } };
   },
   transformer(p) {
@@ -125,10 +125,10 @@ const PARTS = {
     g.append(txt(lc - 18, (Y1 + Y2) / 2 + 4, left.hv ? 'HV' : 'LV', 'hw-t hw-t--side', 'end'));
     g.append(txt(rc + 18, (Y1 + Y2) / 2 + 4, right.hv ? 'HV' : 'LV', 'hw-t hw-t--side', 'start'));
     g.append(txt(lc - 18, (Y1 + Y2) / 2 + 22, left.v, 'hw-t hw-t--s', 'end'), txt(rc + 18, (Y1 + Y2) / 2 + 22, right.v, 'hw-t hw-t--s', 'start'));
-    return { g, name: 'Transformer', title: ['Transformer', p.sub || ''], tx: x + 100, ty: Y1 - 58,
+    return { g, name: 'Transformer', title: ['Transformer', p.sub || ''], tx: x + 100, ty: Y1 - 64,
       terms: {
-        [left.t[0]]: T(x, Y1, left.t[0], 10, -12), [left.t[1]]: T(x, Y2, left.t[1], 10, 24),
-        [right.t[0]]: T(x + 200, Y1, right.t[0], -10, -12, 'end'), [right.t[1]]: T(x + 200, Y2, right.t[1], -10, 24, 'end'),
+        [left.t[0]]: T(x, Y1, left.t[0], 18, -12), [left.t[1]]: T(x, Y2, left.t[1], 18, 24),
+        [right.t[0]]: T(x + 200, Y1, right.t[0], -18, -12, 'end'), [right.t[1]]: T(x + 200, Y2, right.t[1], -18, 24, 'end'),
       } };
   },
   // 3-point starter: L (line), F (field), A (armature) along the bottom edge

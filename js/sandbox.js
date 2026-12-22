@@ -1,8 +1,14 @@
 import { mountChrome, toast, $, $$, el, svg, parseSI, fmtSI } from './shared/site.js';
 import { Circuit, TYPES, LED_COLORS, G, terminals } from './analog/engine.js';
 import { PRESETS } from './analog/presets.js';
+import { renderSide, bindSheet } from './shared/lab-side.js';
+import { icon } from './shared/icons.js';
 
 mountChrome('sandbox');
+const side = bindSheet();
+for (const [id, name, label] of [['fitBtn', 'kit', 'Fit'], ['dotsBtn', 'current', 'Current'], ['voltBtn', 'palette', 'Voltage'], ['undoBtn', 'undo'], ['redoBtn', 'redo'], ['clearBtn', 'clear'], ['importBtn', 'projects', 'Open'], ['exportBtn', 'save', 'Save'], ['shareBtn', 'share', 'Share'], ['resetBtn', 'restart', 'Restart']]) {
+  $('#' + id).innerHTML = icon(name) + (label ? `<span>${label}</span>` : '');
+}
 
 const STORE = 'bn-sandbox-v1';
 const circuit = new Circuit();
@@ -27,6 +33,8 @@ const dotLayer = svg('g', { class: 'l-dots' });
 const overLayer = svg('g', { class: 'l-over' });
 root.append(gridLayer, wireLayer, elLayer, dotLayer, overLayer);
 host.append(root);
+// one dot per grid point, so parts are seen to snap to it
+gridLayer.innerHTML = `<defs><pattern id="paper" width="${G}" height="${G}" x="${-G / 2}" y="${-G / 2}" patternUnits="userSpaceOnUse"><circle cx="${G / 2}" cy="${G / 2}" r="1" class="sch-dot"/></pattern></defs><rect x="-6000" y="-6000" width="12000" height="12000" fill="url(#paper)"/>`;
 let vb = { x: -20, y: -60, w: 760, h: 460 };
 const applyVB = () => root.setAttribute('viewBox', `${vb.x} ${vb.y} ${vb.w} ${vb.h}`);
 applyVB();
@@ -60,13 +68,9 @@ function serialize() {
 
 // ------------------------------------------------------------------ drawing helpers
 function vColor(v) {
-  if (!showVolt || v == null || !isFinite(v)) return '#9aa7a0';
-  const max = Math.max(1, vMax);
-  const t = Math.max(-1, Math.min(1, v / max));
-  const mix = (a, b, k) => a.map((x, i) => Math.round(x + (b[i] - x) * k));
-  const grey = [154, 167, 160], pos = [255, 196, 61], neg = [77, 208, 255];
-  const c = t >= 0 ? mix(grey, pos, Math.sqrt(t)) : mix(grey, neg, Math.sqrt(-t));
-  return `rgb(${c[0]},${c[1]},${c[2]})`;
+  if (!showVolt || v == null || !isFinite(v)) return 'var(--v-zero)';
+  const t = Math.max(-1, Math.min(1, v / Math.max(1, vMax)));
+  return `color-mix(in srgb, var(${t < 0 ? '--v-neg' : '--v-pos'}) ${Math.round(Math.sqrt(Math.abs(t)) * 100)}%, var(--v-zero))`;
 }
 let vMax = 1;
 
@@ -169,7 +173,7 @@ function drawTwo(e) {
   const L = Math.hypot(B[0] - A[0], B[1] - A[1]);
   const ang = Math.atan2(B[1] - A[1], B[0] - A[0]) * 180 / Math.PI;
   const g = svg('g', { class: 'el t-' + e.type + (selected === e.id ? ' is-sel' : ''), 'data-id': e.id });
-  const inner = svg('g', { transform: `translate(${A[0]},${A[1]}) rotate(${ang})` });
+  const inner = svg('g', { transform: `translate(${A[0]},${A[1]}) rotate(${ang})`, style: `--turn:${-ang}deg` });
   const b = body(e.type, L, e);
   // colour the two leads by their terminal voltages
   const leads = b.querySelectorAll('.lead');
@@ -295,6 +299,7 @@ function render() {
     else if (n === 1) wireLayer.append(svg('circle', { cx: x, cy: y, r: 2.6, class: 'open-end' }));
   }
   // probes
+  overLayer.querySelectorAll('.probe').forEach(n => n.remove());
   probes.forEach((p, i) => {
     if (!p) return;
     const g = svg('g', { class: 'probe ch' + (i + 1) });
@@ -527,9 +532,10 @@ function select(id) {
 function setTool(t) {
   tool = t;
   $$('.part-btn').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.tool === t)));
+  if (t !== 'select' && innerWidth <= 760) host.scrollIntoView({ behavior: 'smooth', block: 'center' });
   root.classList.toggle('is-placing', t !== 'select');
-  $('#probe1Btn').classList.toggle('is-on', t === 'probe1');
-  $('#probe2Btn').classList.toggle('is-on', t === 'probe2');
+  $('#probe1Btn').setAttribute('aria-pressed', String(t === 'probe1'));
+  $('#probe2Btn').setAttribute('aria-pressed', String(t === 'probe2'));
   if (t === 'probe1' || t === 'probe2') status(`Click any node or wire to clip the ${t === 'probe1' ? 'CH1' : 'CH2'} probe there.`);
 }
 
@@ -558,31 +564,19 @@ $('#redoBtn').onclick = () => { if (!redo.length) return; undo.push(lastSnap); r
 function save() { try { localStorage.setItem(STORE, JSON.stringify(serialize())); } catch { /* ignore */ } }
 
 // ------------------------------------------------------------------ panels
-$$('[data-tab]').forEach(b => b.addEventListener('click', () => {
-  $$('[data-tab]').forEach(x => x.setAttribute('aria-selected', String(x === b)));
-  $$('[data-pane]').forEach(p => { p.hidden = p.dataset.pane !== b.dataset.tab; });
-}));
 $$('[data-rtab]').forEach(b => b.addEventListener('click', () => rtab(b.dataset.rtab)));
 function rtab(n) {
   $$('[data-rtab]').forEach(x => x.setAttribute('aria-selected', String(x.dataset.rtab === n)));
   $$('[data-rpane]').forEach(p => { p.hidden = p.dataset.rpane !== n; });
   if (n === 'meters') renderMeters();
 }
-$('#drawerBtn').onclick = () => $('#rightPanel').classList.toggle('is-open');
 
 function renderPresets() {
-  const hostEl = $('#presetList');
-  const groups = [...new Set(PRESETS.map(p => p.group))];
-  for (const g of groups) {
-    hostEl.append(el('h4', { class: 'exp-group' }, g));
-    const ul = el('ul', { class: 'preset-ul' });
-    for (const p of PRESETS.filter(x => x.group === g)) {
-      ul.append(el('li', {}, el('button', { class: 'exp-item' + (preset?.id === p.id ? ' is-active' : ''), 'data-preset': p.id, onclick: () => openPreset(p) },
-        el('span', { class: 'exp-title' }, p.title))));
-    }
-    hostEl.append(ul);
-  }
+  // the prefix keeps these apart from the lab experiments, whose ids carry a "done" mark
+  const items = PRESETS.map(p => ({ id: 'sch-' + p.id, title: p.title, group: p.group, preset: p }));
+  renderSide({ host: $('#presetList'), items, activeId: preset && 'sch-' + preset.id, filter: $('#search').value, onPick: (i) => openPreset(i.preset) });
 }
+$('#search').addEventListener('input', renderPresets);
 
 const PART_ICONS = {
   select: '<path d="M5 3l14 8-6 1.5L10 19z"/>',
@@ -614,7 +608,7 @@ function renderParts() {
     ['Meters', ['VM', 'AM']],
   ];
   for (const [g, items] of groups) {
-    list.append(el('h4', { class: 'exp-group' }, g));
+    list.append(el('p', { class: 'parts-group' }, g));
     const grid = el('div', { class: 'part-grid' });
     for (const t of items) {
       const name = t === 'select' ? 'Select / move' : TYPES[t].label;
@@ -624,7 +618,8 @@ function renderParts() {
     }
     list.append(grid);
   }
-  list.append(el('p', { class: 'hint' }, 'Keys: W wire, R resistor, C capacitor, Esc to stop placing, Del to delete, T to rotate the selected part, F to flip a transistor or op-amp.'));
+  const keys = [['Place', 'pick a part, then drag on the grid from one end to the other; a click drops a standard size'], ['W, R, C, L, V, D, G, S', 'pick a wire, resistor, capacitor, inductor, DC source, diode, ground or switch'], ['Esc', 'stop placing'], ['Del', 'delete the selected part'], ['T', 'rotate it'], ['F', 'flip a transistor or op-amp']];
+  list.append(el('details', { class: 'howto keys', style: 'margin-top:24px' }, el('summary', {}, 'How to draw'), el('dl', {}, ...keys.flatMap(([k, t]) => [el('dt', {}, k), el('dd', {}, t)]))));
 }
 
 function field(labelText, input, hint) {
@@ -653,22 +648,18 @@ function valueEditor(e, key, unit, min = 1e-12) {
 function renderInspector() {
   const box = $('#inspect');
   const e = circuit.els.find(x => x.id === selected);
-  if (!e) {
-    box.replaceChildren(
-      preset ? el('div', { class: 'about' }, el('p', { class: 'sheet-group' }, preset.group), el('h3', {}, preset.title), el('p', {}, preset.about)) : el('h3', {}, 'Nothing selected'),
-      el('p', { class: 'hint' }, 'Click a part to edit its value. Drag the slider under a value to sweep it while the circuit runs.'),
-      el('div', { class: 'legend' },
-        el('p', { class: 'panel-label' }, 'Reading the schematic'),
-        el('ul', {},
-          el('li', {}, el('span', { class: 'sw pos' }), 'positive voltage'),
-          el('li', {}, el('span', { class: 'sw zero' }), '0 V (ground)'),
-          el('li', {}, el('span', { class: 'sw neg' }), 'negative voltage'),
-          el('li', {}, el('span', { class: 'sw dots' }), 'moving dots: current, faster means more'),
-          el('li', {}, el('span', { class: 'sw junc' }), 'a dot where wires join; crossings without a dot are not connected'),
-        )),
-    );
-    return;
-  }
+  $('#about').replaceChildren(
+    preset ? el('h3', {}, preset.title) : el('h3', {}, 'Your circuit'),
+    el('p', {}, preset ? preset.about : 'Pick parts from the Parts tab and draw on the grid, or open a ready circuit with the Circuits button.'),
+    el('p', { class: 'panel-label' }, 'Reading the schematic'),
+    el('ul', { class: 'legend' },
+      el('li', {}, el('span', { class: 'sw pos' }), 'Positive voltage'),
+      el('li', {}, el('span', { class: 'sw zero' }), '0 V, ground'),
+      el('li', {}, el('span', { class: 'sw neg' }), 'Negative voltage'),
+      el('li', {}, el('span', { class: 'sw dots' }), 'Current, faster dots mean more'),
+      el('li', {}, el('span', { class: 'sw junc' }), 'Wires joined; a crossing without a dot is not')),
+    el('p', { class: 'hint' }, 'Click a part to change its value. The slider under a value sweeps it while the circuit runs.'));
+  if (!e) { box.replaceChildren(); return; }
   const items = [el('h3', {}, TYPES[e.type].label)];
   if (['R', 'C', 'L', 'V', 'I'].includes(e.type)) items.push(field('Value', valueEditor(e, 'value', TYPES[e.type].unit)));
   if (e.type === 'Z') items.push(field('Zener voltage', valueEditor(e, 'vz', 'V', 0.1)));
@@ -685,7 +676,7 @@ function renderInspector() {
     c.addEventListener('change', () => { e.color = c.value; changed(); });
     items.push(field('Colour', c));
   }
-  if (e.type === 'SW') items.push(el('button', { class: 'btn btn--mask', onclick: () => { e.closed = !e.closed; changed(); renderInspector(); } }, e.closed ? 'Open the switch' : 'Close the switch'));
+  if (e.type === 'SW') items.push(el('button', { class: 'btn btn--tonal btn--sm', onclick: () => { e.closed = !e.closed; changed(); renderInspector(); } }, e.closed ? 'Open the switch' : 'Close the switch'));
   if (e.type === 'NPN' || e.type === 'PNP') {
     const b = el('input', { class: 'input mono', value: e.beta });
     b.addEventListener('change', () => { const v = +b.value; if (v > 0) { e.beta = v; changed(); } });
@@ -702,9 +693,9 @@ function renderInspector() {
   if (TYPES[e.type].n === 3) btns.append(el('button', { class: 'btn btn--sm', onclick: () => { e.flip = !e.flip; changed(); } }, 'Flip'));
   btns.append(el('button', { class: 'btn btn--sm', onclick: () => removeEl(e.id) }, 'Delete'));
   items.push(btns);
-  box.replaceChildren(...items);
+  box.replaceChildren(el('div', { class: 'insp' }, ...items));
   updateLiveBox();
-  rtab('inspect');
+  rtab('parts');
 }
 function updateLiveBox() {
   const box = $('#liveBox');
@@ -756,8 +747,9 @@ function openPreset(p) {
   fit();
   render(); renderInspector(); renderMeters();
   snapshot(); save();
-  $$('[data-preset]').forEach(b => b.classList.toggle('is-active', b.dataset.preset === p.id));
-  if (window.innerWidth > 760) $('#rightPanel').classList.add('is-open');
+  renderPresets();
+  rtab('circuit');
+  side.close();
   running = true; syncRun();
 }
 
@@ -809,14 +801,14 @@ function drawScope() {
   const w = canvas.clientWidth, h = canvas.clientHeight;
   if (canvas.width !== Math.round(w * dpr)) { canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr); }
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  ctx.fillStyle = '#06110d';
+  ctx.fillStyle = '#11140e';
   ctx.fillRect(0, 0, w, h);
   // graticule 10 x 8
-  ctx.strokeStyle = 'rgba(160, 220, 190, .12)';
+  ctx.strokeStyle = 'rgba(226, 227, 217, .12)';
   ctx.lineWidth = 1;
   for (let i = 0; i <= 10; i++) { const x = Math.round((w / 10) * i) + .5; ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke(); }
   for (let j = 0; j <= 8; j++) { const y = Math.round((h / 8) * j) + .5; ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke(); }
-  ctx.strokeStyle = 'rgba(160, 220, 190, .28)';
+  ctx.strokeStyle = 'rgba(226, 227, 217, .25)';
   ctx.beginPath(); ctx.moveTo(0, h / 2 + .5); ctx.lineTo(w, h / 2 + .5); ctx.stroke();
 
   const vsel = $('#vdiv').value;
@@ -844,11 +836,12 @@ function drawScope() {
     const rms = Math.sqrt(vals.reduce((s, v) => s + v * v, 0) / vals.length);
     info.push({ div, vpp: vmax - vmin, avg, rms, now: vals[vals.length - 1] });
   });
-  ctx.fillStyle = 'rgba(200, 230, 215, .7)';
-  ctx.font = '11px "Martian Mono", monospace';
-  ctx.fillText(`${fmtSI(windowT / 10, 's')}/div`, w - 110, 14);
+  ctx.fillStyle = 'rgba(226, 227, 217, .7)';
+  ctx.font = '11px "Roboto Mono", monospace';
+  ctx.textAlign = 'right';
+  ctx.fillText(`${fmtSI(windowT / 10, 's')}/div`, w - 8, 16);
   [['#ch1Info', info[0]], ['#ch2Info', info[1]]].forEach(([sel, d]) => {
-    $(sel).textContent = d ? `${fmtSI(d.div, 'V')}/div · now ${fmtSI(d.now, 'V')} · p-p ${fmtSI(d.vpp, 'V')} · avg ${fmtSI(d.avg, 'V')} · rms ${fmtSI(d.rms, 'V')}` : 'not connected';
+    $(sel).textContent = d ? `${fmtSI(d.now, 'V')} now, ${fmtSI(d.vpp, 'V')} p-p\n${fmtSI(d.avg, 'V')} avg, ${fmtSI(d.rms, 'V')} rms` : 'Not connected';
   });
 }
 $('#probe1Btn').onclick = () => setTool(tool === 'probe1' ? 'select' : 'probe1');
@@ -883,8 +876,7 @@ function loop(now) {
 }
 
 function syncRun() {
-  $('#runBtn').textContent = running ? 'Pause' : 'Run';
-  $('#runBtn').setAttribute('aria-pressed', String(running));
+  $('#runBtn').innerHTML = icon(running ? 'pause' : 'play') + (running ? 'Pause' : 'Run');
 }
 $('#runBtn').onclick = () => { running = !running; syncRun(); };
 $('#resetBtn').onclick = () => { circuit.reset(); circuit.dcOperatingPoint(); scopeClear(); render(); toast('Restarted from the DC operating point.'); };
@@ -908,7 +900,7 @@ $('#importFile').onchange = async (e) => {
   const f = e.target.files[0];
   if (!f) return;
   try { const j = JSON.stringify(JSON.parse(await f.text())); restore(j); snapshot(); fit(); toast('Circuit opened.', 'ok'); }
-  catch { toast('That file is not a saved analog circuit.', 'bad'); }
+  catch { toast('That file is not a saved circuit.', 'bad'); }
   e.target.value = '';
 };
 
@@ -931,6 +923,7 @@ document.addEventListener('keydown', (e) => {
 // ------------------------------------------------------------------ boot
 renderPresets();
 renderParts();
+syncRun();
 (function boot() {
   const m = location.hash.match(/#c=([\w+/-]+)/);
   if (m) {

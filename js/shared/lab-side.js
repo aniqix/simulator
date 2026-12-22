@@ -1,5 +1,6 @@
-// Experiment sidebar shared by the lab pages.
+// The experiment list and the sheet it slides in on.
 import { el, $ } from './site.js';
+import { icon } from './icons.js';
 
 const DONE_KEY = 'bn-done';
 export function doneSet() { try { return new Set(JSON.parse(localStorage.getItem(DONE_KEY) || '[]')); } catch { return new Set(); } }
@@ -7,9 +8,8 @@ export function markDone(id) { const s = doneSet(); s.add(id); localStorage.setI
 
 /**
  * items: [{ id, title, group, sub }]
- * extra: [{ label, items:[{ id, title, sub, href }] }] groups rendered after experiments (links)
  */
-export function renderSide({ host, items, activeId, onPick, extra = [], filter = '' }) {
+export function renderSide({ host, items, activeId, onPick, filter = '' }) {
   host.replaceChildren();
   const f = filter.toLowerCase().trim();
   const done = doneSet();
@@ -31,30 +31,16 @@ export function renderSide({ host, items, activeId, onPick, extra = [], filter =
     d.append(ul);
     host.append(d);
   }
-  for (const g of extra) {
-    const d = el('details', { class: 'side-group', open: true });
-    d.append(el('summary', {}, g.label));
-    const ul = el('ul');
-    for (const i of g.items) {
-      ul.append(el('li', {}, el('a', { class: 'side-item' + (i.id === activeId ? ' is-active' : ''), href: i.href, style: 'text-decoration:none' },
-        el('span', { class: 't' }, i.title), i.sub ? el('span', { class: 's' }, i.sub) : null)));
-    }
-    d.append(ul);
-    host.append(d);
-  }
   if (!host.children.length) host.append(el('p', { class: 'empty' }, 'Nothing matches that search.'));
 }
 
-export function bindSideToggle() {
-  const side = $('#side'), btn = $('#sideBtn');
-  if (!side || !btn) return;
-  btn.addEventListener('click', (e) => { e.stopPropagation(); side.classList.toggle('is-open'); });
-  document.addEventListener('click', (e) => { if (!side.contains(e.target) && e.target !== btn) side.classList.remove('is-open'); });
+export function bindSheet() {
+  const side = $('#side');
+  $('#sideClose').innerHTML = icon('close');
+  $('#freeBtn')?.prepend(el('span', { html: icon('board') }));
+  $('#examBtn')?.prepend(el('span', { html: icon('timer') }));
+  $('#sideBtn').addEventListener('click', () => side.showModal());
+  $('#sideClose').addEventListener('click', () => side.close());
+  side.addEventListener('click', (e) => { if (e.target === side) side.close(); });
+  return side;
 }
-
-export const DIGITAL_TOOLS = {
-  label: 'Logic tools',
-  items: [
-    { id: 'kmap', title: 'K-Map solver', sub: 'SOP, POS, 2–6 variables', href: 'kmap.html' },
-  ],
-};

@@ -49,13 +49,13 @@ export class Board {
 
     // trainer case
     s.append(svg('rect', { x: 8, y: 8, width: VIEW.w - 16, height: VIEW.h - 16, rx: 14, class: 't-case' }));
-    s.append(this.panel(30, 26, 450, 150, 'Output LEDs — lit when the input is HIGH'));
-    s.append(this.panel(484, 26, 180, 160, '7-segment display'));
-    s.append(this.panel(668, 26, 120, 160, 'Logic probe'));
-    s.append(this.panel(792, 26, 188, 160, 'Clock generator'));
+    s.append(this.panel(30, 26, 450, 166, 'Output LEDs, lit when the input is HIGH'));
+    s.append(this.panel(484, 26, 180, 166, '7-segment display'));
+    s.append(this.panel(668, 26, 120, 166, 'Logic probe'));
+    s.append(this.panel(792, 26, 188, 166, 'Clock generator'));
     s.append(this.panel(30, 500, 170, 176, 'Power supply'));
-    s.append(this.panel(214, 500, 512, 176, 'Input switches — up = HIGH'));
-    s.append(this.panel(740, 500, 240, 176, 'Pulsers — hold for HIGH'));
+    s.append(this.panel(214, 500, 512, 176, 'Input switches, up is HIGH'));
+    s.append(this.panel(740, 500, 240, 176, 'Pulsers, hold for HIGH'));
 
     // breadboard
     const bb = svg('g', { class: 'bb' });
@@ -130,7 +130,7 @@ export class Board {
       this.ledEls.push({ body, glow });
     }
     // 7-seg
-    const sx = 548, sy = 50;
+    const sx = 552, sy = 54;
     const segPath = {
       a: `M${sx + 8},${sy} h36 l-5,6 h-26 z`,
       b: `M${sx + 46},${sy + 2} v40 l-6,-4 v-30 z`,
@@ -140,14 +140,14 @@ export class Board {
       f: `M${sx + 6},${sy + 2} v40 l6,-4 v-30 z`,
       g: `M${sx + 9},${sy + 45} l4,-4 h26 l4,4 l-4,4 h-26 z`,
     };
-    g.append(svg('rect', { x: sx - 12, y: sy - 10, width: 76, height: 110, rx: 4, class: 'seg-bezel' }));
+    g.append(svg('rect', { x: sx - 12, y: sy - 4, width: 76, height: 98, rx: 4, class: 'seg-bezel' }));
     this.segEls = {};
     for (const [k, d] of Object.entries(segPath)) {
       const p = svg('path', { d, class: 'seg' });
       g.append(p);
       this.segEls[k] = p;
     }
-    this.segModeText = svg('text', { x: 574, y: 182, class: 't-small seg-mode', role: 'button', tabindex: 0, 'data-act': 'segmode' });
+    this.segModeText = svg('text', { x: 574, y: 187, class: 't-small seg-mode', role: 'button', tabindex: 0, 'data-act': 'segmode' });
     g.append(this.segModeText);
     ['a', 'b', 'c', 'd', 'e', 'f', 'g'].forEach((k, i) => {
       const t = svg('text', { x: 497 + i * 22, y: 158, class: 't-small' }); t.textContent = k; g.append(t);
@@ -257,7 +257,7 @@ export class Board {
     v.h = v.h * k;
     this.applyView();
   }
-  fit() { this.vb = { x: 0, y: 0, w: VIEW.w, h: VIEW.h }; this.applyView(); }
+  fit() { this.vb = { x: 22, y: 18, w: VIEW.w - 44, h: VIEW.h - 36 }; this.applyView(); }
   focusBreadboard() {
     // match the stage's shape so a tall phone screen still zooms in on the holes
     const r = this.svg.getBoundingClientRect();

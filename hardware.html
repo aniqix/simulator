@@ -15,25 +15,18 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Roboto+Flex:opsz,wght@8..144,400..500&family=Roboto+Mono:wght@400;500&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/base.css">
-  <link rel="stylesheet" href="css/lab.css">
-  <link rel="stylesheet" href="css/guide.css">
   <link rel="stylesheet" href="css/hardware.css">
 </head>
-<body class="lab-page hw-page">
-  <div class="lab">
-    <aside class="lab-side" id="side" aria-label="Hardware experiments">
-      <nav id="hwSide" class="tk-nav" aria-label="Experiment list"></nav>
-    </aside>
-    <main class="lab-main">
-      <header class="lab-head">
-        <div class="crumbs"><button class="btn btn--sm side-toggle" id="sideBtn">Experiments</button><span>Hardware Lab</span><span class="sep">/</span><span id="hwCrumb"></span></div>
-        <h1 id="hwTitle">Hardware Lab</h1>
-        <p class="aim" id="hwAim"></p>
-        <div class="lab-tabs" role="tablist" id="hwTabs" aria-label="Sections"></div>
-      </header>
-      <div class="lab-view hw-view" id="hwView"></div>
-    </main>
-  </div>
+<body>
+  <main class="wrap">
+    <div class="seg hw-pick" id="hwSide" role="group" aria-label="Machine"></div>
+    <header class="page-head">
+      <h1 id="hwTitle">Transformer and DC machines</h1>
+      <p id="hwAim"></p>
+    </header>
+    <div class="lab-tabs hw-tabs" role="tablist" id="hwTabs" aria-label="Sections"></div>
+    <div id="hwView"></div>
+  </main>
   <script type="module" src="js/hardware.js"></script>
 </body>
 </html>

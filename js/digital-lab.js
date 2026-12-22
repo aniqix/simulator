@@ -1,5 +1,5 @@
 import { mountChrome, toast, $, $$, el } from './shared/site.js';
-import { renderSide, bindSideToggle, markDone, DIGITAL_TOOLS } from './shared/lab-side.js';
+import { renderSide, bindSheet, markDone } from './shared/lab-side.js';
 import { CHIPS, FAMILIES } from './digital/chips.js';
 import { describePoint, parsePoint, pinHole, PADS, Trainer, holeId, baseNode } from './digital/model.js';
 import { WIRE_COLORS } from './digital/board.js';
@@ -12,7 +12,6 @@ import { diagnose, autoFix, describeNode } from './digital/autofix.js';
 import { takeSharedCircuit } from './shared/share.js';
 
 mountChrome('digital');
-bindSideToggle();
 
 let exp = null;           // current experiment, null = free build
 let view = 'overview';
@@ -47,14 +46,15 @@ function afterMyChange() {
   if (exp) renderPracticeSteps();
   const u = myBench._undoBtns;
   if (u) { u.undo.disabled = !myBench.undo.length; u.redo.disabled = !myBench.redo.length; }
-  $('#saveState').textContent = myBench.storeKey ? 'saved on this device' : '';
+  $('#saveState').textContent = myBench.storeKey ? 'Saved on this device' : '';
 }
 
-// ------------------------------------------------------------------ sidebar
+// ------------------------------------------------------------------ experiments sheet
+const side = bindSheet();
 const sideItems = EXPERIMENTS.map(e => ({ id: e.id, title: e.title, group: e.group, sub: [...new Set(e.build().chips.map(c => c.type))].join(' + ') }));
 function drawSide() {
   $('#examBtn')?.classList.toggle('is-active', mode === 'exam');
-  renderSide({ host: $('#expList'), items: sideItems, activeId: exp?.id, filter: $('#search').value, onPick: (i) => open(EXPERIMENTS.find(e => e.id === i.id)), extra: [DIGITAL_TOOLS] });
+  renderSide({ host: $('#expList'), items: sideItems, activeId: exp?.id, filter: $('#search').value, onPick: (i) => open(EXPERIMENTS.find(e => e.id === i.id)) });
   $('#freeBtn').classList.toggle('is-active', !exp);
 }
 $('#search').addEventListener('input', drawSide);
@@ -65,19 +65,18 @@ $$('#tabs [data-view]').forEach(b => b.addEventListener('click', () => setView(b
 function setView(v) {
   if (!exp && v !== 'practice') v = 'practice';
   view = v;
+  $('.lab-main').dataset.view = v;
   $$('#tabs [data-view]').forEach(b => b.setAttribute('aria-selected', String(b.dataset.view === v)));
   const pane = v === 'fault' ? 'practice' : v;
   $$('[data-pane]').forEach(p => { p.hidden = p.dataset.pane !== pane; });
   if (v === 'fault' && mode !== 'fault') enterFault();
   else if (v !== 'fault' && mode === 'fault') leavePractice();
   if (v !== 'reference') stopStepPlay();
-  syncUrl();
-}
-function syncUrl() {
+  if (mode === 'exam') return;
   const q = new URLSearchParams();
-  if (exp) q.set('exp', exp.id); else q.set('free', '1');
+  if (exp) q.set('exp', exp.id);
   if (view !== 'overview') q.set('view', view);
-  history.replaceState(null, '', '?' + q.toString());
+  history.replaceState(null, '', exp ? '?' + q : location.pathname);
 }
 
 function panelTabs(group, attr, paneAttr, name) {
@@ -89,8 +88,20 @@ const myTab = (n) => panelTabs('my', 'data-mt', 'data-mp', n);
 $$('[data-rt]').forEach(b => b.addEventListener('click', () => refTab(b.dataset.rt)));
 $$('[data-mt]').forEach(b => b.addEventListener('click', () => myTab(b.dataset.mt)));
 
-$('#hideRef').addEventListener('click', () => { $('#split').classList.add('ref-hidden'); $('#showRef').hidden = false; });
-$('#showRef').addEventListener('click', () => { $('#split').classList.remove('ref-hidden'); $('#showRef').hidden = true; });
+const PHONE = matchMedia('(max-width: 760px)');
+$('.topbar [data-mt="check"]').addEventListener('click', () => {
+  if (exp) runCheck();
+  if (PHONE.matches) $('#myCheck').scrollIntoView({ behavior: 'smooth', block: 'start' });
+});
+
+function showReference(on) {
+  $('#split').classList.toggle('ref-hidden', !on);
+  $('#showRef').hidden = on; $('#hideRef').hidden = !on;
+}
+$('#hideRef').addEventListener('click', () => showReference(false));
+$('#showRef').addEventListener('click', () => showReference(true));
+// two boards fit side by side only on a wide screen; elsewhere the reference starts tucked away
+const tuckReference = () => showReference(innerWidth >= 1900);
 
 // ------------------------------------------------------------------ open experiment
 function refData(e) {
@@ -106,32 +117,19 @@ function open(e, wantView) {
   exp = e;
   mode = 'practice';
   stopExamTimer();
-  $('#tabs').hidden = false;
+  $('#tabs').hidden = !e;
   $('[data-mt="task"]').hidden = true;
   $('[data-mt="check"]').hidden = false;
   $('[data-mt="logic"]').hidden = false;
   stopStepPlay();
   drawSide();
-  $('#side').classList.remove('is-open');
-  const tabs = $('#tabs');
+  side.close();
   if (!e) {
-    $('#crumbGroup').textContent = 'Free breadboard';
-    $('#title').textContent = 'Free breadboard';
-    $('#aim').textContent = 'Build any digital circuit you like. Pick chips from the Parts tab, drag wires between holes, and test it with the switches, LEDs, clock and logic probe.';
-    tabs.querySelector('[data-view="overview"]').hidden = true;
-    tabs.querySelector('[data-view="reference"]').hidden = true;
-    $('#split').classList.add('ref-hidden', 'no-ref');
-    $('#showRef').hidden = true;
-    $('#hideRef').hidden = true;
+    $('#title').textContent = 'Digital breadboard';
+    showReference(false);
   } else {
-    $('#crumbGroup').textContent = e.group;
     $('#title').textContent = e.title;
-    $('#aim').textContent = e.aim;
-    tabs.querySelector('[data-view="overview"]').hidden = false;
-    tabs.querySelector('[data-view="reference"]').hidden = false;
-    $('#split').classList.remove('ref-hidden', 'no-ref');
-    $('#showRef').hidden = true;
-    $('#hideRef').hidden = false;
+    tuckReference();
     renderOverview(e);
     // reference bench
     refSteps = buildSteps(e);
@@ -149,10 +147,8 @@ function open(e, wantView) {
   renderCheckPanel();
   $('#myInspect').replaceChildren(el('p', { class: 'empty' }, 'Click a chip or wire on your board to inspect it.'));
   $('#refInspect').replaceChildren(el('p', { class: 'empty' }, 'Click a chip to see its pinout with live pin levels.'));
-  $$('#tabs [data-mt="steps"]');
   document.querySelector('[data-mt="steps"]').hidden = !e;
   myTab(e ? 'steps' : 'parts');
-  document.querySelector('#tabs [data-view="practice"]').innerHTML = e ? '<span class="num">3</span>Practice' : 'Breadboard';
   setView(wantView || (e ? 'overview' : 'practice'));
 }
 
@@ -373,7 +369,7 @@ function renderParts() {
     d.append(el('div', { class: 'parts-grid', style: 'margin:4px 0 8px' }, ...Object.values(CHIPS).filter(c => c.family === fam).map(row)));
     items.push(d);
   }
-  items.push(el('div', { class: 'keys', style: 'margin-top:16px' }, el('p', { class: 'parts-group' }, 'How to build'),
+  items.push(el('details', { class: 'howto keys', style: 'margin-top:24px' }, el('summary', {}, 'How to build'),
     el('dl', {},
       el('dt', {}, 'Wire'), el('dd', {}, 'drag from any hole, chip pin or terminal to another'),
       el('dt', {}, 'Remove'), el('dd', {}, 'right-click a wire or chip, or select and press Del'),
@@ -403,7 +399,7 @@ function renderPracticeSteps() {
   host.replaceChildren(
     el('h3', {}, 'Your progress'),
     el('div', { class: 'progress' }, el('span', { style: `width:${(done / total) * 100}%` })),
-    el('p', { class: 'hint' }, done === total ? 'Everything is in place. Open the Check tab to test it.' : `${done} of ${total} done. The same steps as the reference; place them anywhere that matches.`),
+    el('p', { class: 'hint' }, done === total ? 'Everything is in place. Press Check to test it.' : `${done} of ${total} done. The same steps as the reference; place them anywhere that matches.`),
     ghost,
     el('ol', { class: 'steps' },
       ...r.chips.map((c, i) => el('li', { class: placed(c) ? 'done' : !chipsDone ? 'now' : '' }, el('span', {}, `Place ${c.type} as U${i + 1}, pin 1 at hole f${c.col + 1}`))),
@@ -432,12 +428,11 @@ function renderIssues() {
 function renderCheckPanel() {
   const host = $('#myCheck');
   host.replaceChildren(
-    exp ? el('div', {},
+    ...(exp ? [el('div', {},
       el('h3', {}, 'Test your circuit'),
       el('p', { class: 'hint' }, exp.fn ? 'Runs every input combination on your board and compares the outputs with the truth table.' : 'Power-cycles your board and runs the expected clock sequence.'),
-      el('button', { class: 'btn btn--primary', onclick: () => runCheck() }, 'Check my circuit'),
       el('div', { id: 'checkOut' }),
-    ) : null,
+    )] : []),
     el('p', { class: 'panel-label' }, 'What the trainer noticed'),
     el('div', { id: 'issueBox' }),
   );
@@ -500,7 +495,7 @@ function runCheck(outEl = $('#checkOut'), { mark = true } = {}) {
     el('div', { class: 'verdict ' + (pass ? 'pass' : 'fail') },
       el('strong', {}, pass ? 'Your circuit works' : `${bad} of ${rows.length} ${e.fn ? 'rows' : 'steps'} are wrong`),
       el('span', {}, pass ? 'Marked as done in the experiment list.' : first ? 'Start here: ' + first.text : 'Red cells show what your board did versus what it should do. Z means nothing drives that output.')),
-    !pass && mode === 'practice' ? fixPanel(e, outEl) : null,
+    ...(!pass && mode === 'practice' ? [fixPanel(e, outEl)] : []),
     el('div', { class: 'tt-wrap' }, el('table', { class: 'table tt' }, el('thead', {}, head), el('tbody', {}, ...body))),
   );
   return pass;
@@ -520,7 +515,7 @@ function showInspect(sel, bench, host) {
       el('p', { class: 'chip-state ' + (c.burnt ? 'bad' : c.powered ? 'ok' : 'warn') }, c.burnt ? 'Burnt out' : c.powered ? 'Powered. Live pin levels below.' : 'Not powered'),
       pinoutSVG(def, lv),
       pinRoles(def),
-      bench.board.readonly ? null : el('button', { class: 'btn btn--sm', onclick: () => { bench.board.removeChip(c.id); host.replaceChildren(); } }, 'Remove chip'),
+      ...(bench.board.readonly ? [] : [el('button', { class: 'btn btn--sm', onclick: () => { bench.board.removeChip(c.id); host.replaceChildren(); } }, 'Remove chip')]),
     );
     if (bench === refBench) refTab('inspect');
   } else if (sel.kind === 'wire') {
@@ -546,7 +541,7 @@ function hoverStatus({ point, chip }, bench, line) {
     const lv = t.levelOfPoint(point);
     const occ = t.occupied().get(point);
     let what = describePoint(point);
-    if (occ?.chip) what += ` — ${occ.chip.ref} pin ${occ.pin} (${CHIPS[occ.chip.type].names[occ.pin - 1]})`;
+    if (occ?.chip) what += `, ${occ.chip.ref} pin ${occ.pin} (${CHIPS[occ.chip.type].names[occ.pin - 1]})`;
     const drv = t.result?.drivers.get(t.netOf(point));
     line.textContent = `${what} · ${lv === 1 ? 'HIGH' : lv === 0 ? 'LOW' : lv === 'X' ? 'CONFLICT' : 'floating'}${drv?.length ? ' · driven by ' + drv.map(d => d.src).join(', ') : ''}`;
   } else line.textContent = `${chip.ref}: ${chip.type} ${CHIPS[chip.type].name}${chip.powered ? '' : ' (no power)'}`;
@@ -597,9 +592,7 @@ function leavePractice() {
   $('[data-mt="task"]').hidden = true;
   $('[data-mt="steps"]').hidden = !exp;
   $('[data-mt="check"]').hidden = false;
-  $('#split').classList.toggle('ref-hidden', !exp);
-  $('#showRef').hidden = true;
-  $('#hideRef').hidden = !exp;
+  if (exp) tuckReference(); else showReference(false);
   loadPracticeBoard();
   renderPracticeSteps();
   renderCheckPanel();
@@ -662,8 +655,7 @@ function enterFault() {
   mode = 'fault';
   $('[data-mt="logic"]').hidden = true;
   myBench.storeKey = null;
-  $('#split').classList.add('ref-hidden');
-  $('#showRef').hidden = false;
+  showReference(false);
   $('[data-mt="steps"]').hidden = true;
   $('[data-mt="check"]').hidden = true;
   const tab = $('[data-mt="task"]');
@@ -709,11 +701,8 @@ function openExam() {
   mode = 'exam';
   $('#tabs').hidden = true;
   $('[data-mt="logic"]').hidden = true;
-  $('#crumbGroup').textContent = 'Lab exam practice';
   $('#title').textContent = 'Lab exam practice';
-  $('#aim').textContent = 'A random experiment, an empty board and a clock. Build it without the reference, then submit.';
-  $('#split').classList.add('ref-hidden');
-  $('#showRef').hidden = true; $('#hideRef').hidden = true;
+  showReference(false);
   myBench.storeKey = null;
   myBench.load({ chips: [], wires: [], segMode: e.segMode || 'cc' });
   myBench.board.fit();

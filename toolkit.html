@@ -15,29 +15,19 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Roboto+Flex:opsz,wght@8..144,400..500&family=Roboto+Mono:wght@400;500&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/base.css">
-  <link rel="stylesheet" href="css/lab.css">
   <link rel="stylesheet" href="css/guide.css">
 </head>
-<body class="lab-page">
-  <div class="lab">
-    <aside class="lab-side" id="side" aria-label="Tools">
-      <nav id="tkNav" class="tk-nav" aria-label="Tool list"></nav>
-      <p class="hint tk-note">Boolean expressions and K-maps live in the Digital Lab: <a href="kmap.html">K-Map solver</a>.</p>
-    </aside>
-    <main class="lab-main">
-      <header class="lab-head" style="padding-bottom:14px">
-        <div class="crumbs"><button class="btn btn--sm side-toggle" id="sideBtn">Tools</button><span>Tools</span><span class="sep">/</span><span id="tkCrumb"></span></div>
-        <p class="aim" style="margin:0">Every field accepts engineering notation such as 4.7k, 10u, 100n or 2M2. Results update as you type.</p>
-      </header>
-      <div class="lab-view tk-view">
-        <div class="tk-main" id="tools"></div>
-      </div>
-    </main>
-  </div>
-  <script type="module">
-    import { bindSideToggle } from './js/shared/lab-side.js';
-    bindSideToggle();
-  </script>
+<body>
+  <main class="wrap">
+    <header class="page-head">
+      <h1>Calculators</h1>
+      <p>Fields accept values like 4.7k, 10u, 100n or 2M2, and results follow as you type.</p>
+    </header>
+    <div class="tk">
+      <nav id="tkNav" class="tk-nav" aria-label="Calculators"></nav>
+      <div id="tools"></div>
+    </div>
+  </main>
   <script type="module" src="js/toolkit.js"></script>
 </body>
 </html>

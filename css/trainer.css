@@ -116,7 +116,7 @@
 .pending-end { fill: none; stroke: var(--mark); stroke-width: 2.5; pointer-events: none; }
 .hover-ring { fill: none; stroke: var(--mark); stroke-width: 2; pointer-events: none; }
 .place-ghost { fill: color-mix(in srgb, var(--mark) 25%, transparent); stroke: var(--mark); stroke-width: 2; stroke-dasharray: 5 3; pointer-events: none; }
-.place-ghost.bad { fill: rgba(200, 51, 58, .2); stroke: var(--bad); }
+.place-ghost.bad { fill: rgba(200, 51, 58, .2); stroke: var(--error); }
 .ghost-chip { fill: rgba(30, 30, 30, .12); stroke: #2b3133; stroke-width: 1.6; stroke-dasharray: 5 3; pointer-events: none; }
 .ghost-label { fill: #3c4448; font: 500 9px var(--mono); text-anchor: middle; pointer-events: none; }
 .ghost-wire { fill: none; stroke: rgba(30, 40, 45, .35); stroke-width: 2; stroke-dasharray: 4 4; pointer-events: none; }
@@ -141,8 +141,8 @@
 .po-leg.hi { fill: #ff5a4f; }
 .po-leg.lo { fill: #5b8def; }
 .po-num { fill: #9aa3a8; font: 500 8px var(--mono); text-anchor: middle; }
-.po-name { fill: var(--ink); font: 500 10px var(--font); }
-.po-lv { fill: var(--muted); font: 500 11px var(--mono); text-anchor: middle; }
+.po-name { fill: var(--on-surface); font: 500 10px var(--font); }
+.po-lv { fill: var(--on-surface-variant); font: 500 11px var(--mono); text-anchor: middle; }
 .po-lv.hi { fill: var(--high); }
 .po-lv.lo { fill: var(--low); }
 .led-glow { filter: blur(7px); }

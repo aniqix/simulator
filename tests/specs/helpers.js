@@ -35,4 +35,9 @@ const DIVIDER = {
   settings: { power: true, var1: 5, var2: 5, fg: { wave: 'sine', freq: 1000, amp: 1, offset: 0 }, cc: 0.005, pot: { r: 10000, pos: 0.5 }, s1: false, s2: false },
 };
 
-module.exports = { watchErrors, openWith, DIVIDER };
+// markup or an empty value that leaked into the text a reader sees
+async function expectCleanText(page) {
+  await expect(page.locator('body')).not.toContainText(/\bnull\b|\bNaN\b|<\/?su[bp]>/, { useInnerText: true });
+}
+
+module.exports = { watchErrors, openWith, expectCleanText, DIVIDER };

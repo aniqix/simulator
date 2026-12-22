@@ -1,27 +1,19 @@
-import { mountChrome, toast, $, $$, el, svg } from './shared/site.js';
-import { renderSide, bindSideToggle, DIGITAL_TOOLS } from './shared/lab-side.js';
-import { EXPERIMENTS } from './digital/experiments.js';
+import { mountChrome, mountFooter, toast, $, $$, el, svg } from './shared/site.js';
 import { solveFunction, truthFromExpr, parseIndexList, termSOP, termPOS, patternOf, literalCount } from './shared/boolean.js';
 
 mountChrome('kmap');
-bindSideToggle();
-
-// ---------------------------------------------------------------- sidebar
-const sideItems = EXPERIMENTS.map(e => ({ id: e.id, title: e.title, group: e.group, sub: [...new Set(e.build().chips.map(c => c.type))].join(' + ') }));
-const drawSide = () => renderSide({ host: $('#expList'), items: sideItems, activeId: 'kmap', filter: $('#search').value, onPick: (i) => { location.href = 'digital.html?exp=' + i.id; }, extra: [DIGITAL_TOOLS] });
-$('#search').addEventListener('input', drawSide);
-drawSide();
+mountFooter();
 
 // ---------------------------------------------------------------- state
 const GRAY = { 1: [0, 1], 2: [0, 1, 3, 2] };
-const GROUP_COLORS = ['#c9901a', '#e5383b', '#2563c9', '#1f9a4c', '#7d4bc4', '#ec7a1c', '#1aa3b8', '#c2185b'];
+const GROUP_COLORS = [1, 2, 3, 4, 5, 6, 7, 8].map(i => `var(--g${i})`);
 const CELL = 62;
 const METHODS = [
-  { id: 'map', name: 'Karnaugh map', desc: 'Click cells on the map', icon: '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18M15 3v18M3 9h18M3 15h18"/>' },
-  { id: 'tt', name: 'Truth table', desc: 'Pick 0, 1 or X for each row', icon: '<path d="M4 5h16M4 10h16M4 15h16M4 20h16M10 5v15"/>' },
-  { id: 'expr', name: 'Boolean expression', desc: "Type or tap, like A'B + C", icon: '<path d="M5 18 9 6l4 12M6.5 14h5M15 9h5M17.5 6.5v5M15 17h5"/>' },
-  { id: 'min', name: 'Minterms', desc: 'Rows where F = 1, as Σm', icon: '<path d="M17 5H7l6 7-6 7h10"/>' },
-  { id: 'max', name: 'Maxterms', desc: 'Rows where F = 0, as ΠM', icon: '<path d="M6 5h12M8 5v14M16 5v14"/>' },
+  { id: 'map', name: 'Karnaugh map' },
+  { id: 'tt', name: 'Truth table' },
+  { id: 'expr', name: 'Expression' },
+  { id: 'min', name: 'Minterms' },
+  { id: 'max', name: 'Maxterms' },
 ];
 const st = {
   n: 4, names: ['A', 'B', 'C', 'D'],
@@ -37,16 +29,7 @@ const popc = (x) => { let c = 0; while (x) { c += x & 1; x >>= 1; } return c; };
 const exprHTML = (t) => t.replace(/([A-Z])′/g, '<span class="olb">$1</span>');
 
 // ---------------------------------------------------------------- method picker
-const methodsHost = $('#methods');
-for (const m of METHODS) {
-  methodsHost.append(el('button', {
-    class: 'method', role: 'radio', 'aria-checked': String(m.id === st.method), 'data-m': m.id,
-    onclick: () => setMethod(m.id),
-  },
-  el('span', { class: 'method__dot', 'aria-hidden': 'true' }),
-  el('span', { class: 'method__ico', html: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${m.icon}</svg>` }),
-  el('span', { class: 'method__txt' }, el('strong', {}, m.name), el('small', {}, m.desc))));
-}
+$('#methods').append(...METHODS.map(m => el('button', { type: 'button', 'aria-pressed': 'false', 'data-m': m.id, onclick: () => setMethod(m.id) }, m.name)));
 function setMethod(id) {
   st.method = id;
   // carry the current function over instead of wiping it
@@ -56,8 +39,7 @@ function setMethod(id) {
     if (id === 'min') { st.minText = result.ones.join(', '); st.dcText = dcs; }
     if (id === 'max') { st.maxText = result.zeros.join(', '); st.dcText = dcs; }
   }
-  $$('.method').forEach(b => b.setAttribute('aria-checked', String(b.dataset.m === id)));
-  $('#inputName').textContent = { map: 'Fill the map', tt: 'Fill the truth table', expr: 'Type the expression', min: 'List the minterms', max: 'List the maxterms' }[id];
+  $$('#methods button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.m === id)));
   renderInput();
   drawMaps();
 }
@@ -92,10 +74,7 @@ $$('[data-fill]').forEach(b => b.addEventListener('click', () => {
 function renderInput() {
   const host = $('#inputPanel');
   host.replaceChildren();
-  if (st.method === 'map') {
-    host.append(el('p', { class: 'hint' }, 'Click a cell to cycle 0 → 1 → X. Drag across cells to paint. Shift-click puts an X (don\'t care) directly. The map below is your input.'));
-    return;
-  }
+  if (st.method === 'map') return; // the map itself is the input
   if (st.method === 'tt') { host.append(truthInput()); return; }
   if (st.method === 'expr') { host.append(exprInput()); return; }
   host.append(listInput(st.method));
@@ -129,8 +108,8 @@ function exprInput() {
   };
   const key = (label, val, cls = '') => el('button', { class: 'kp ' + cls, type: 'button', onclick: () => insert(val) }, label);
   const pad = el('div', { class: 'keypad' },
-    el('div', { class: 'kp-row' }, el('span', { class: 'kp-lab' }, 'Variables'), ...st.names.map(v => key(v, v, 'var'))),
-    el('div', { class: 'kp-row' }, el('span', { class: 'kp-lab' }, 'Operators'),
+    el('div', { class: 'kp-row' }, el('span', { class: 'kp-lab' }, 'Variable'), ...st.names.map(v => key(v, v, 'var'))),
+    el('div', { class: 'kp-row' }, el('span', { class: 'kp-lab' }, 'Operator'),
       key("NOT  '", "'"), key('AND  ·', '·'), key('OR  +', ' + '), key('XOR  ⊕', ' ⊕ '), key('(', '('), key(')', ')'),
       el('button', { class: 'kp kp--muted', type: 'button', onclick: () => { ta.value = ta.value.slice(0, -1); run(); ta.focus(); } }, '⌫'),
       el('button', { class: 'kp kp--muted', type: 'button', onclick: () => { ta.value = ''; run(); ta.focus(); } }, 'Clear')),
@@ -276,7 +255,7 @@ function drawMaps() {
   }
   host.append(root);
   drawLegend(sol, chosen);
-  $('#mapHint').textContent = editable ? 'Click to cycle 0, 1, X. Drag to paint. Groups that wrap round an edge are drawn open at that edge.' : 'This map follows your input above. Switch the input method to "Karnaugh map" to edit cells directly.';
+  $('#mapHint').textContent = editable ? 'Click a cell to step through 0, 1 and X, or drag to paint. Shift-click sets an X, a don\'t care. A group that wraps round an edge is drawn open there.' : 'The map follows what you enter above. Choose Karnaugh map to edit its cells.';
   bindMap(root, editable);
 }
 
@@ -288,15 +267,13 @@ function drawLegend(sol, chosen) {
     return;
   }
   const fmt = isSop ? termSOP : termPOS;
-  const text = (isSop ? result.sopText : result.posText)[st.sol[st.show]] || '';
   host.replaceChildren(
-    el('p', { class: 'gl-head' }, isSop ? 'Each loop of 1s is one product term. OR them together:' : 'Each loop of 0s is one sum term. AND them together:'),
+    el('p', { class: 'gl-head' }, isSop ? 'Each group of 1s is one product term' : 'Each group of 0s is one sum term'),
     el('ul', { class: 'gl-list' }, ...chosen.map((pi, gi) => el('li', {},
       el('span', { class: 'gl-sw', style: `--c:${GROUP_COLORS[gi % GROUP_COLORS.length]}` }),
       el('span', { class: 'gl-term', html: exprHTML(fmt(sol.pis[pi], st.names)) }),
       el('span', { class: 'gl-cov' }, `${isSop ? 'm' : 'M'}(${sol.pis[pi].covers.filter(m => (isSop ? result.ones : result.zeros).includes(m)).join(', ')})`),
       sol.essential.includes(pi) ? el('span', { class: 'tag tag--ess' }, 'essential') : null))),
-    el('p', { class: 'gl-sum', html: (isSop ? 'SOP' : 'POS') + ': F = ' + exprHTML(text) }),
   );
 }
 
@@ -336,15 +313,15 @@ function loopTag(box, term, color, pad, R, C) {
   const chars = [...term];
   for (let i = 0; i < chars.length; i++) {
     if (chars[i] === '′') continue;
-    const ts = svg('tspan', chars[i + 1] === '′' ? { 'text-decoration': 'overline' } : {});
+    const ts = svg('tspan', chars[i + 1] === '′' ? { 'text-decoration': 'overline', dx: 1.5 } : {});
     ts.textContent = chars[i];
     t.append(ts);
   }
   const wpx = term.replace(/′/g, '').length * 8.2 + 12;
   const x0 = Math.max(pad.l + 2, Math.min(box.x + 4, pad.l + C * CELL - wpx - 2));
-  const y0 = Math.max(pad.t + 2, Math.min(box.y + box.h - 22, pad.t + R * CELL - 20));
-  g.append(svg('rect', { x: x0, y: y0, width: wpx, height: 18, rx: 5, fill: color, class: 'km-tag-bg' }));
-  t.setAttribute('x', x0 + 6); t.setAttribute('y', y0 + 13);
+  const y0 = Math.max(pad.t + 2, Math.min(box.y + box.h - 9, pad.t + R * CELL - 14));
+  g.append(svg('rect', { x: x0, y: y0, width: wpx, height: 20, rx: 6, fill: color, class: 'km-tag-bg' }));
+  t.setAttribute('x', x0 + 6); t.setAttribute('y', y0 + 15);
   g.append(t);
   return g;
 }
@@ -404,8 +381,8 @@ function drawResults() {
   altList('#sopAlt', s.sopText, 'sop'); altList('#posAlt', s.posText, 'pos');
   const dc = s.dcs.length ? ` + d(${s.dcs.join(', ')})` : '';
   const sop = s.sop.solutions[si] || [], pos = s.pos.solutions[pi] || [];
-  const nand = s.sop.constant != null ? '—' : '( ' + sop.map(i => `(${termSOP(s.sop.pis[i], st.names)})′`).join(' · ') + ' )′';
-  const nor = s.pos.constant != null ? '—' : '( ' + pos.map(i => `(${termPOS(s.pos.pis[i], st.names).replace(/^\(|\)$/g, '')})′`).join(' + ') + ' )′';
+  const nand = s.sop.constant != null ? s.sopText[0] : '( ' + sop.map(i => `(${termSOP(s.sop.pis[i], st.names)})′`).join(' · ') + ' )′';
+  const nor = s.pos.constant != null ? s.posText[0] : '( ' + pos.map(i => `(${termPOS(s.pos.pis[i], st.names).replace(/^\(|\)$/g, '')})′`).join(' + ') + ' )′';
   $('#forms').replaceChildren(
     el('dt', {}, 'Σm'), el('dd', {}, (s.ones.length ? `Σm(${s.ones.join(', ')})` : 'none') + dc),
     el('dt', {}, 'ΠM'), el('dd', {}, (s.zeros.length ? `ΠM(${s.zeros.join(', ')})` : 'none') + dc),
@@ -417,7 +394,7 @@ function altList(sel, texts, key) {
   const host = $(sel);
   host.replaceChildren();
   if (texts.length < 2) return;
-  host.append(el('p', { class: 'alt-head' }, `${texts.length} equally small answers:`));
+  host.append(el('p', { class: 'alt-head' }, `${texts.length} equally small answers`));
   host.append(el('div', { class: 'alt-row' }, ...texts.map((t, i) => el('button', {
     class: 'alt-btn', 'aria-pressed': String(st.sol[key] === i), html: exprHTML(t),
     onclick: () => { st.sol[key] = i; st.show = key; $$('[data-show]').forEach(x => x.setAttribute('aria-pressed', String(x.dataset.show === key))); drawMaps(); drawResults(); drawCircuit(); drawPI(); },
@@ -489,7 +466,7 @@ function drawQM() {
   host.replaceChildren();
   if (!sol.steps.length) { host.append(el('p', { class: 'hint' }, 'Nothing to combine.')); return; }
   host.append(el('p', { class: 'qm-intro' }, key === 'sop'
-    ? 'Quine–McCluskey method. Column 1 lists the minterms and don\'t cares grouped by their number of 1s. Pairs from neighbouring groups that differ in exactly one bit merge, and that bit becomes a dash. Terms that never merge are the prime implicants (✱).'
+    ? 'Quine-McCluskey method. Column 1 lists the minterms and don\'t cares grouped by their number of 1s. Pairs from neighbouring groups that differ in exactly one bit merge, and that bit becomes a dash. Terms that never merge are the prime implicants (✱).'
     : 'For POS the same method runs on the 0s (maxterms) and don\'t cares; each prime implicant then becomes a sum term.'));
   sol.steps.forEach((col, ci) => {
     const by = new Map();
@@ -512,14 +489,14 @@ function drawCircuit() {
   if (sol.constant != null || !idx.length) { host.append(el('p', { class: 'hint' }, sol.constant === 1 ? 'F is always 1: tie the output to +5 V.' : 'F is always 0: tie the output to GND.')); return; }
   const terms = idx.map(i => { const p = sol.pis[i], lits = []; for (let k = 0; k < st.n; k++) { const bit = 1 << (st.n - 1 - k); if (!(p.mask & bit)) lits.push({ v: st.names[k], neg: !(p.value & bit) }); } return lits; });
   let y = 20;
-  const placed = terms.map(t => { const h = Math.max(34, t.length * 16 + 6); const r = { y, h, t }; y += h + 16; return r; });
+  const placed = terms.map(t => { const h = Math.max(34, t.length * 20 + 10); const r = { y, h, t }; y += h + 16; return r; });
   const H = Math.max(y + 10, 120), W = 640;
   const s = svg('svg', { viewBox: `0 0 ${W} ${H}`, class: 'circuit' });
   const orH = Math.max(40, terms.length * 14), orY = H / 2 - orH / 2, orX = 430;
   const text = (x, yy, t, bar) => { const n = svg('text', { x, y: yy, class: 'c-lit' }); if (bar) { const ts = svg('tspan', { 'text-decoration': 'overline' }); ts.textContent = t; n.append(ts); } else n.textContent = t; return n; };
   const orIn = (x, yy, gi) => { const iy = orY + (orH / (terms.length + 1)) * (gi + 1); const mid = 330 + gi * 6; s.append(svg('path', { d: `M${x},${yy} H${mid} V${iy} H${orX + 8}`, class: 'c-wire' })); };
   placed.forEach((g, gi) => {
-    const color = GROUP_COLORS[gi % GROUP_COLORS.length], gx = 200;
+    const color = GROUP_COLORS[gi % GROUP_COLORS.length], gx = 180;
     if (g.t.length === 1) { const L = g.t[0], ty = g.y + g.h / 2; s.append(text(30, ty + 5, L.v, L.neg)); s.append(svg('path', { d: `M70,${ty} H${gx + g.h}`, class: 'c-wire' })); orIn(gx + g.h, ty, gi); return; }
     s.append(svg('path', { d: AND_PATH(gx, g.y, g.h), class: 'c-gate', stroke: color }));
     g.t.forEach((L, li) => {

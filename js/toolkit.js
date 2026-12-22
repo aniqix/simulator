@@ -1,6 +1,7 @@
 import { mountChrome, mountFooter, $, el, svg, parseSI, fmtSI } from './shared/site.js';
 
 mountChrome('toolkit');
+mountFooter();
 
 const tools = $('#tools');
 const CATS = [
@@ -47,7 +48,7 @@ function nearestE12(v, up = true) {
   const out = el('div', { class: 't-out' });
   const rev = num('Or type a value', '4.7k');
   const revOut = el('p', { class: 't-err' });
-  c.append(el('div', { class: 't-row' }, seg), pic, picks, out, el('div', { class: 't-row', style: 'margin-top:14px' }, rev.f), revOut);
+  c.append(el('div', { class: 't-row' }, seg), pic, picks, out, el('div', { class: 't-row' }, rev.f), revOut);
 
   function setBands(n, e) {
     bands = n;
@@ -223,7 +224,7 @@ function nearestE12(v, up = true) {
   const out = el('div', { class: 't-out' });
   const Vin = num('Vin', '9'), R1 = num('R1', '10k'), R2 = num('R2', '4.7k');
   const out2 = el('div', { class: 't-out' });
-  c.append(el('div', { class: 't-row' }, V.f, I.f, R.f), out, el('h3', { style: 'margin-top:16px' }, 'Divider'), el('div', { class: 't-row' }, Vin.f, R1.f, R2.f), out2);
+  c.append(el('div', { class: 't-row' }, V.f, I.f, R.f), out, el('h3', {}, 'Divider'), el('div', { class: 't-row' }, Vin.f, R1.f, R2.f), out2);
   function run() {
     const v = V.v, i = I.v, r = R.v;
     let res;
@@ -233,7 +234,7 @@ function nearestE12(v, up = true) {
     else if (isFinite(v) && isFinite(i) && isFinite(r)) res = { V: v, I: v / r, R: r };
     out.innerHTML = res ? `V = <b>${fmtSI(res.V, 'V')}</b> · I = <b>${fmtSI(res.I, 'A')}</b> · R = <b>${fmtSI(res.R, 'Ω')}</b> · P = <b>${fmtSI(res.V * res.I, 'W')}</b>` : 'Fill exactly two of the three.';
     const vo = Vin.v * R2.v / (R1.v + R2.v);
-    out2.innerHTML = isFinite(vo) ? `<span class="big">${fmtSI(vo, 'V')}</span>Divider current ${fmtSI(Vin.v / (R1.v + R2.v), 'A')} · Thevenin resistance ${fmtSI(R1.v * R2.v / (R1.v + R2.v), 'Ω')}` : '—';
+    out2.innerHTML = isFinite(vo) ? `<span class="big">${fmtSI(vo, 'V')}</span>Divider current ${fmtSI(Vin.v / (R1.v + R2.v), 'A')} · Thevenin resistance ${fmtSI(R1.v * R2.v / (R1.v + R2.v), 'Ω')}` : 'Enter all three values.';
   }
   [V, I, R, Vin, R1, R2].forEach(x => x.input.addEventListener('input', run));
   run();
@@ -270,7 +271,7 @@ function nearestE12(v, up = true) {
   c.append(el('div', { class: 't-row' }, Rin.f, Rf.f), el('div', { class: 't-row' }, Vin.f, Vcc.f), out);
   function run() {
     const gi = -Rf.v / Rin.v, gn = 1 + Rf.v / Rin.v, rail = Vcc.v - 1.5;
-    const clip = (g) => (Math.abs(g * Vin.v) > rail ? ` — clips at ±${fmtSI(rail, 'V')}` : '');
+    const clip = (g) => (Math.abs(g * Vin.v) > rail ? `, clips at ±${fmtSI(rail, 'V')}` : '');
     out.innerHTML = `Inverting: gain <b>${gi.toPrecision(4)}</b> (${(20 * Math.log10(Math.abs(gi))).toFixed(1)} dB), output ${fmtSI(gi * Vin.v, 'V')} peak${clip(gi)}<br>Non-inverting: gain <b>${gn.toPrecision(4)}</b> (${(20 * Math.log10(gn)).toFixed(1)} dB), output ${fmtSI(gn * Vin.v, 'V')} peak${clip(gn)}`;
   }
   [Rin, Rf, Vin, Vcc].forEach(x => x.input.addEventListener('input', run));
@@ -304,8 +305,7 @@ function show() {
   const id = registry.has(location.hash.slice(1)) ? location.hash.slice(1) : 'resistor';
   for (const [k, c] of registry) c.hidden = k !== id;
   document.querySelectorAll('.tk-link').forEach(a => a.setAttribute('aria-current', a.dataset.id === id ? 'page' : 'false'));
-  const cat = CATS.find(c => c.ids.includes(id));
-  $('#tkCrumb').textContent = cat.name;
+  nav.querySelector('[aria-current="page"]').scrollIntoView({ block: 'nearest', inline: 'nearest' });
 }
 window.addEventListener('hashchange', show);
 show();

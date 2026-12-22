@@ -14,85 +14,88 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Roboto+Flex:opsz,wght@8..144,400..500&family=Roboto+Mono:wght@400;500&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/lab.css">
   <link rel="stylesheet" href="css/analog.css">
 </head>
-<body class="is-bench">
-  <main class="bench" id="bench">
-    <aside class="bench__side bench__side--left" aria-label="Circuits and parts">
-      <div class="panel-tabs" role="tablist">
-        <button role="tab" aria-selected="true" data-tab="circuits">Circuits</button>
-        <button role="tab" aria-selected="false" data-tab="parts">Parts</button>
-      </div>
-      <div class="panel-body" data-pane="circuits" id="presetList"></div>
-      <div class="panel-body" data-pane="parts" hidden>
-        <p class="hint">Pick a part, then drag on the grid from one end to the other. A plain click drops a standard-size part.</p>
-        <div id="partList" class="part-list"></div>
-      </div>
-    </aside>
-
-    <section class="bench__stage" id="stage" aria-label="Schematic">
-      <div class="stage-toolbar">
-        <div class="tool-group" role="group" aria-label="Simulation">
-          <button id="runBtn" aria-pressed="true" title="Run or pause (Space)">Pause</button>
-          <button id="resetBtn" title="Restart from the DC operating point">Restart</button>
-          <label class="speed" title="Simulation speed">
-            <span>Speed</span>
-            <input type="range" id="speed" min="-1" max="1" step="0.05" value="0" aria-label="Simulation speed">
-          </label>
-          <span class="sim-time" id="simTime">t = 0</span>
-        </div>
-        <div class="tool-group" role="group" aria-label="Edit">
-          <button id="undoBtn" title="Undo (Ctrl+Z)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button>
-          <button id="redoBtn" title="Redo (Ctrl+Y)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></svg></button>
-          <button id="clearBtn">Clear</button>
-        </div>
-        <div class="tool-group" role="group" aria-label="View">
-          <button id="dotsBtn" aria-pressed="true" title="Moving dots show current">Current</button>
-          <button id="voltBtn" aria-pressed="true" title="Colour wires by voltage">Voltage colour</button>
-          <button id="fitBtn" title="Fit circuit to view">Fit</button>
-        </div>
-        <div class="tool-group" role="group" aria-label="File">
-          <button id="shareBtn">Share link</button>
-          <button id="exportBtn">Save</button>
-          <button id="importBtn">Open</button>
-          <input type="file" id="importFile" accept=".json,application/json" hidden>
-        </div>
-        <button class="btn btn--gold btn--sm drawer-toggle" id="drawerBtn">Inspector</button>
-      </div>
-      <div id="schHost" class="sch-host"></div>
-      <div class="status-line" id="statusLine" aria-live="polite"></div>
-      <section class="scope" aria-label="Oscilloscope">
-        <canvas id="scope" height="190"></canvas>
-        <div class="scope-side">
-          <div class="scope-ch ch1"><span>CH1</span><b id="ch1Info">—</b></div>
-          <div class="scope-ch ch2"><span>CH2</span><b id="ch2Info">—</b></div>
-          <div class="scope-row">
-            <button class="btn btn--sm scope-btn" id="probe1Btn">Move CH1</button>
-            <button class="btn btn--sm scope-btn" id="probe2Btn">Move CH2</button>
+<body class="lab-page bench-page">
+  <main class="lab-main">
+    <header class="topbar">
+      <div class="topbar__title"><h1>Schematic</h1></div>
+      <div class="topbar__tools">
+        <div class="stage-toolbar">
+          <div class="tool-group" role="group" aria-label="View">
+            <button type="button" id="fitBtn" title="Fit the circuit to the view"></button>
+            <button type="button" id="dotsBtn" aria-pressed="true" title="Show current as moving dots"></button>
+            <button type="button" id="voltBtn" aria-pressed="true" title="Colour wires by voltage"></button>
           </div>
-          <label class="scope-sel">Time/div
-            <select id="tdiv"></select>
-          </label>
-          <label class="scope-sel">Volts/div
-            <select id="vdiv">
-              <option value="auto">Auto</option>
-              <option>0.01</option><option>0.02</option><option>0.05</option><option>0.1</option><option>0.2</option><option>0.5</option><option>1</option><option>2</option><option>5</option><option>10</option>
-            </select>
-          </label>
+          <div class="tool-group" role="group" aria-label="Edit">
+            <button type="button" id="undoBtn" title="Undo (Ctrl+Z)"></button>
+            <button type="button" id="redoBtn" title="Redo (Ctrl+Y)"></button>
+            <button type="button" id="clearBtn" title="Remove every part and wire"></button>
+          </div>
+          <div class="tool-group" role="group" aria-label="File">
+            <button type="button" id="importBtn" title="Open a saved circuit"></button>
+            <button type="button" id="exportBtn" title="Save to a file"></button>
+            <button type="button" id="shareBtn" title="Copy a link to this circuit"></button>
+            <input type="file" id="importFile" accept=".json,application/json" hidden>
+          </div>
+          <div class="tool-group">
+            <button type="button" id="resetBtn" title="Restart from the DC operating point"></button>
+          </div>
+        </div>
+      </div>
+      <button class="btn btn--tonal" id="sideBtn" type="button" aria-haspopup="dialog">Circuits</button>
+      <button class="btn btn--primary" id="runBtn" type="button" title="Run or pause (Space)"></button>
+    </header>
+
+    <section class="lab-view is-bench">
+      <div class="stages">
+        <div class="pane sch-pane">
+          <div class="board-host" id="schHost"></div>
+          <div class="pane-foot">
+            <div class="status-line" id="statusLine" aria-live="polite"></div>
+            <label class="speed">Speed <input type="range" id="speed" min="-1" max="1" step="0.05" value="0"></label>
+            <span class="sim-time" id="simTime">t = 0</span>
+          </div>
+        </div>
+      </div>
+      <section class="scope" aria-label="Oscilloscope">
+        <canvas id="scope"></canvas>
+        <div class="scope-side">
+          <div class="scope-ch ch1"><b>CH1</b><span id="ch1Info">Not connected</span><button class="btn btn--sm" type="button" id="probe1Btn" aria-pressed="false">Move</button></div>
+          <div class="scope-ch ch2"><b>CH2</b><span id="ch2Info">Not connected</span><button class="btn btn--sm" type="button" id="probe2Btn" aria-pressed="false">Move</button></div>
+          <div class="scope-sel">
+            <label class="field"><span>Time per division</span><select class="input" id="tdiv"></select></label>
+            <label class="field"><span>Volts per division</span>
+              <select class="input" id="vdiv">
+                <option value="auto">Auto</option>
+                <option value="0.01">10 mV</option><option value="0.02">20 mV</option><option value="0.05">50 mV</option><option value="0.1">100 mV</option><option value="0.2">200 mV</option><option value="0.5">500 mV</option><option value="1">1 V</option><option value="2">2 V</option><option value="5">5 V</option><option value="10">10 V</option>
+              </select>
+            </label>
+          </div>
         </div>
       </section>
+      <aside class="lab-panel">
+        <div class="panel-tabs" role="tablist">
+          <button role="tab" aria-selected="true" data-rtab="circuit">Circuit</button>
+          <button role="tab" aria-selected="false" data-rtab="parts">Parts</button>
+          <button role="tab" aria-selected="false" data-rtab="meters">Readings</button>
+        </div>
+        <div class="panel-body" data-rpane="circuit" id="about"></div>
+        <div class="panel-body" data-rpane="parts" hidden>
+          <div id="inspect"></div>
+          <div id="partList"></div>
+        </div>
+        <div class="panel-body" data-rpane="meters" id="meters" hidden></div>
+      </aside>
     </section>
-
-    <aside class="bench__side bench__side--right" id="rightPanel" aria-label="Inspector">
-      <div class="panel-tabs" role="tablist">
-        <button role="tab" aria-selected="true" data-rtab="inspect">Inspector</button>
-        <button role="tab" aria-selected="false" data-rtab="meters">Readings</button>
-      </div>
-      <div class="panel-body" data-rpane="inspect" id="inspect"></div>
-      <div class="panel-body" data-rpane="meters" id="meters" hidden></div>
-    </aside>
   </main>
 
+  <dialog class="sheet" id="side" aria-labelledby="sideTitle">
+    <div class="sheet__head"><h2 id="sideTitle">Circuits</h2><button class="icon-btn" id="sideClose" type="button" aria-label="Close"></button></div>
+    <input class="input side-search" id="search" type="search" placeholder="Search by name" aria-label="Search circuits">
+    <div id="presetList"></div>
+  </dialog>
   <script type="module" src="js/sandbox.js"></script>
 </body>
 </html>

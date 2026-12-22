@@ -30,7 +30,7 @@ export function testSection({ diagram, gives, why, apparatus, appTitle = 'Appara
 
 // viva list with an "open all" toggle
 export function vivaList(items) {
-  const list = el('div', { class: 'hw-viva' }, ...items.map(([q, a], i) => el('details', { class: 'hw-qa' }, el('summary', {}, el('span', { class: 'hw-qn' }, String(i + 1).padStart(2, '0')), q), el('p', { html: a }))));
+  const list = el('div', { class: 'hw-viva' }, ...items.map(([q, a], i) => el('details', { class: 'hw-qa' }, el('summary', {}, el('span', { class: 'hw-qn' }, String(i + 1)), q), el('p', { html: a }))));
   const btn = el('button', { type: 'button', class: 'btn btn--sm', onclick: () => {
     const open = btn.textContent === 'Open all answers';
     btn.textContent = open ? 'Close all answers' : 'Open all answers';

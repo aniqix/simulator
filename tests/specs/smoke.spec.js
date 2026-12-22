@@ -1,6 +1,6 @@
 // Every page loads and runs its scripts without errors.
 const { test, expect } = require('@playwright/test');
-const { watchErrors } = require('./helpers');
+const { watchErrors, expectCleanText } = require('./helpers');
 
 const PAGES = ['index.html', 'analog.html', 'practice.html', 'digital.html', 'kmap.html', 'sandbox.html',
   'breadboard.html', 'revision.html', 'toolkit.html', 'about.html', 'hardware.html'];
@@ -12,6 +12,7 @@ for (const p of PAGES) {
     await page.waitForLoadState('networkidle');
     await expect(page.locator('body')).toBeVisible();
     await page.waitForTimeout(400);
+    await expectCleanText(page);
     w.done();
   });
 }

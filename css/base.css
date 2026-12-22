@@ -91,27 +91,6 @@
   --net-5: #7fd0dc; --net-6: #f0a878; --net-7: #c3d98a; --net-8: #dcc09a; --net-9: #93c4e0;
 }
 
-/* Names the pages that are not redesigned yet still use. Delete with the last of them. */
-:root {
-  --bg: var(--surface); --surface-2: var(--surface-low); --surface-3: var(--surface-container);
-  --ink: var(--on-surface); --ink-2: var(--on-surface-variant); --ink-3: var(--on-surface-variant);
-  --muted: var(--on-surface-variant); --label: var(--on-surface-variant);
-  --rule: var(--outline-variant); --rule-strong: var(--outline-variant);
-  --brand: var(--primary); --brand-hi: var(--primary); --brand-ink: var(--on-primary-container); --brand-tint: var(--primary-container);
-  --accent: var(--tertiary); --accent-hi: var(--tertiary); --accent-tint: var(--surface-container);
-  --gold: var(--primary); --gold-hi: var(--primary); --gold-deep: var(--primary);
-  --ok: var(--primary); --ok-tint: var(--primary-container);
-  --warn: var(--warning); --warn-tint: var(--warning-container);
-  --bad: var(--error); --bad-tint: var(--error-container);
-  --stage: #11140e; --stage-2: #1a1d16; --silk: #e2e3d9;
-  --glass: var(--surface-low); --glass-hi: var(--surface); --glass-hover: var(--surface-high);
-  --glass-faint: transparent; --glass-edge: var(--outline-variant); --glass-line: transparent; --glass-shadow: 0 0 transparent;
-  --on-glow: var(--on-primary-container); --glow: 73, 103, 46;
-  --shadow-1: 0 0 transparent; --shadow-2: var(--shadow);
-  --f-body: var(--font); --f-display: var(--font); --f-mono: var(--mono);
-}
-:root[data-theme="dark"] { --glow: 175, 209, 140; }
-
 *, *::before, *::after { box-sizing: border-box; }
 [hidden] { display: none !important; }
 html { -webkit-text-size-adjust: 100%; accent-color: var(--primary); font-synthesis: none; scrollbar-color: var(--outline-variant) transparent; }
@@ -139,6 +118,7 @@ h3 { font-size: 16px; line-height: 24px; }
 h4 { font-size: 14px; line-height: 20px; }
 p { margin: 0 0 16px; }
 b, strong { font-weight: 500; }
+sub, sup { line-height: 0; }
 code, kbd, .mono { font-family: var(--mono); font-size: 13px; }
 code { padding: 0 4px; border-radius: var(--r-xs); background: var(--surface-container); }
 kbd { display: inline-block; padding: 0 6px; border: 1px solid var(--outline-variant); border-radius: var(--r-xs); font-size: 12px; }
@@ -188,7 +168,14 @@ kbd { display: inline-block; padding: 0 6px; border: 1px solid var(--outline-var
   content: ''; position: absolute; inset: auto 0 0; height: 3px; border-radius: 3px 3px 0 0; background: var(--primary);
 }
 
+.lab-tabs {
+  display: flex; align-items: stretch; gap: 24px; flex: none; height: 40px; margin: 0 8px 12px;
+  border-bottom: 1px solid var(--outline-variant); overflow-x: auto; scrollbar-width: none;
+}
+
 @media (max-width: 760px) {
+  .wrap { width: calc(100% - 32px); }
+  .page-head { padding: 24px 0 16px; }
   :root { --rail-w: 0px; --nav-h: calc(64px + env(safe-area-inset-bottom, 0px)); }
   body { padding-bottom: var(--nav-h); }
   .rail { position: static; width: auto; height: 56px; flex-direction: row; padding: 0 8px 0 16px; }
@@ -280,6 +267,9 @@ textarea.input { height: auto; padding: 8px 12px; }
 /* ---------- text blocks, tables ---------- */
 .wrap { width: min(1160px, 100% - 48px); margin-inline: auto; }
 .page-head { padding: 40px 0 24px; }
+.page-head > :last-child { margin-bottom: 0; }
+.page-head--row { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.page-head--row h1 { margin: 0; }
 .page-head p { max-width: 66ch; font-size: 16px; line-height: 24px; color: var(--on-surface-variant); }
 .note { padding: 12px 16px; border-radius: var(--r-md); background: var(--surface-container); color: var(--on-surface-variant); }
 .hint { font-size: 13px; line-height: 20px; color: var(--on-surface-variant); }
@@ -288,6 +278,9 @@ textarea.input { height: auto; padding: 8px 12px; }
 .table th { font-size: 12px; font-weight: 500; color: var(--on-surface-variant); }
 .table tbody tr:last-child td { border-bottom: 0; }
 .table.mono-cells td { font-family: var(--mono); }
+/* a bar over each complemented letter; the gap keeps A'B' apart from (AB)' */
+.olb { text-decoration: overline; }
+.olb + .olb { margin-left: .16em; }
 .tag { display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 8px; border: 1px solid var(--outline-variant); border-radius: var(--r-sm); font-size: 12px; font-weight: 500; color: var(--on-surface-variant); }
 .tag--chip { font-family: var(--mono); border-color: transparent; background: var(--inverse-surface); color: var(--inverse-on-surface); }
 

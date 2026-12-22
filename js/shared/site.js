@@ -45,6 +45,7 @@ export function mountChrome(active) {
     sub.setAttribute('aria-label', here.label);
     sub.innerHTML = here.pages.map(p => `<a href="${p.href}"${p.key === active ? ' aria-current="page"' : ''}>${p.label}</a>`).join('');
     bar.after(sub);
+    sub.scrollLeft = sub.querySelector('[aria-current]').offsetLeft - 16;
   }
 
   const btn = bar.querySelector('#themeBtn');
@@ -62,9 +63,6 @@ export function mountChrome(active) {
     paint();
     document.dispatchEvent(new CustomEvent('themechange'));
   });
-
-  // folded intro lines on phones open with a tap
-  document.addEventListener('click', (e) => { const a = e.target.closest?.('.lab-head .aim'); if (a) a.classList.toggle('is-open'); });
 
   const host = document.createElement('div');
   host.className = 'toast-host';

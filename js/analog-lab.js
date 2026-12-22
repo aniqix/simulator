@@ -1,6 +1,5 @@
 import { mountChrome, toast, $, $$, el, fmtSI, parseSI } from './shared/site.js';
-import { renderSide, markDone } from './shared/lab-side.js';
-import { icon } from './shared/icons.js';
+import { renderSide, bindSheet, markDone } from './shared/lab-side.js';
 import { listProjects, saveProject } from './shared/projects.js';
 import { AnalogBench, aBenchToolbar, analogThumb } from './analog/abench.js';
 import { AnalogTrainer, PARTS, LED_RGB, partLabel, partKey, describePoint, fingerprint, DEFAULT_SETTINGS, parsePoint, DIP8, THREE, LEG_NAMES, DIP_PINS, CHIPS, isDip } from './analog/atrainer.js';
@@ -81,13 +80,7 @@ function showBoardForPlacing() {
 
 
 // ------------------------------------------------------------------ experiments sheet / tabs
-const side = $('#side');
-$('#sideClose').innerHTML = icon('close');
-$('#freeBtn').prepend(el('span', { html: icon('board') }));
-$('#examBtn').prepend(el('span', { html: icon('timer') }));
-$('#sideBtn').addEventListener('click', () => side.showModal());
-$('#sideClose').addEventListener('click', () => side.close());
-side.addEventListener('click', (e) => { if (e.target === side) side.close(); });
+const side = bindSheet();
 const sideItems = AEXPERIMENTS.map(e => ({ id: e.id, title: e.title, group: e.group, sub: bomShort(e) }));
 function bomShort(e) {
   const kinds = [...new Set(e.parts.map(p => ({ R: 'R', C: 'C', CE: 'C', L: 'L', D: 'diode', LED: 'LED', Z: 'Zener', NPN: 'BJT', PNP: 'BJT', OA: '741', BD139: 'BD139', IRF540: 'MOSFET', LM358: 'LM358', NE555: '555', LM7805: '7805' }[p.type])))];

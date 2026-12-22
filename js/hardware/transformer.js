@@ -144,12 +144,12 @@ function anatomyFigure() {
     <path d="M554 182 H624" class="an-wire an-wire--thick"/><path d="M554 288 H624" class="an-wire an-wire--thick"/>
   </g>
   <g data-part="hvterm" class="an-p">
-    <rect x="20" y="150" width="36" height="170" class="an-board"/>
+    <rect x="20" y="150" width="36" height="178" class="an-board"/>
     <circle cx="38" cy="179" r="8" class="an-post"/><circle cx="38" cy="291" r="8" class="an-post"/>
     <text x="38" y="207" class="an-tl">A1</text><text x="38" y="319" class="an-tl">A2</text>
   </g>
   <g data-part="lvterm" class="an-p">
-    <rect x="624" y="150" width="36" height="170" class="an-board"/>
+    <rect x="624" y="150" width="36" height="178" class="an-board"/>
     <circle cx="642" cy="182" r="8" class="an-post"/><circle cx="642" cy="288" r="8" class="an-post"/>
     <text x="642" y="210" class="an-tl">a1</text><text x="642" y="316" class="an-tl">a2</text>
   </g>
@@ -327,7 +327,7 @@ function calculator() {
           el('div', {}, el('span', {}, 'Regulation'), el('b', {}, f(reg) + ' %')),
           el('div', {}, el('span', {}, 'η max at load'), el('b', {}, f(xmax) + ' × FL')),
           el('div', {}, el('span', {}, 'η max'), el('b', {}, f(etaMax, 4) + ' %')))),
-      pfBad ? note('These OC readings give a power factor outside 0 to 1. Check V₀, I₀ and W₀.', 'hw-warn') : null);
+      pfBad ? note('These OC readings give a power factor outside 0 to 1. Check V₀, I₀ and W₀.', 'hw-warn') : '');
   }
   grid.addEventListener('input', run);
   run();

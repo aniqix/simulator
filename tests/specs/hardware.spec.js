@@ -1,6 +1,6 @@
-// Hardware Lab: every experiment and section renders; the wire-it-yourself check works.
+// Transformer and DC machines: every experiment and section renders; the wire-it-yourself check works.
 const { test, expect } = require('@playwright/test');
-const { watchErrors } = require('./helpers');
+const { watchErrors, expectCleanText } = require('./helpers');
 
 const SECTIONS = {
   transformer: ['anatomy', 'theory', 'oc', 'sc', 'polarity', 'calc', 'viva'],
@@ -14,6 +14,7 @@ for (const [exp, secs] of Object.entries(SECTIONS)) {
     for (const s of secs) {
       await page.goto(`hardware.html#${exp}/${s}`);
       await expect(page.locator(`.hw-pane[data-pane="${s}"]`)).toBeVisible();
+      await expectCleanText(page);
     }
     w.done();
   });

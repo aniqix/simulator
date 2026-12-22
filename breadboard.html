@@ -14,13 +14,14 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Roboto+Flex:opsz,wght@8..144,400..500&family=Roboto+Mono:wght@400;500&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/trainer.css">
   <link rel="stylesheet" href="css/guide.css">
 </head>
 <body>
   <main class="wrap guide">
     <header class="page-head">
       <h1>Breadboard basics</h1>
-      <p>Most failed lab circuits are not logic mistakes. They are a chip on the wrong side of the channel, a rail that is not powered, or a wire one hole off. This page is about those.</p>
+      <p>Which holes are joined, how a chip sits, where its power pins are, and how to look for a fault.</p>
     </header>
 
     <nav class="toc" aria-label="On this page">
@@ -41,7 +42,7 @@
           <p>Under the plastic are metal spring clips. Every hole in a clip is the same electrical point, so a wire anywhere in that clip connects to everything else in it.</p>
           <ul class="g-list">
             <li><strong>Terminal strips</strong> run vertically: holes a–e in one column are joined, and f–j in the same column are joined, but the two halves are separate.</li>
-            <li><strong>The centre channel</strong> splits those halves. That gap is exactly the width of a DIP chip, so each pin gets its own strip.</li>
+            <li><strong>The centre channel</strong> splits those halves. The gap is the width of a DIP chip, so each pin gets its own strip.</li>
             <li><strong>Power rails</strong> run the whole length along the top and bottom, one red (+) and one blue (−).</li>
             <li>On many long boards the rails are <strong>split in the middle</strong>. If the right half of your circuit is dead, bridge the gap with a short wire.</li>
           </ul>
@@ -75,7 +76,7 @@
 
     <section id="power" class="g-sec">
       <h2>Power pins</h2>
-      <p>Most chips follow the corner rule: the top-left pin is VCC and the bottom-right pin is GND. A few famous ones do not, and they are favourite viva questions.</p>
+      <p>Most chips follow the corner rule: the top-left pin is VCC and the bottom-right pin is GND. A few famous ones do not, and vivas often ask about them.</p>
       <table class="table g-table">
         <thead><tr><th>Chips</th><th>VCC</th><th>GND</th></tr></thead>
         <tbody>
@@ -86,7 +87,7 @@
           <tr class="hl"><td>7490 decade counter, 7493 binary counter</td><td>5</td><td>10</td></tr>
         </tbody>
       </table>
-      <p class="note">Swap VCC and GND and a real TTL chip gets hot within seconds. The logic bench marks it as burnt and makes you place a new one, so you remember.</p>
+      <p class="note">Swap VCC and GND and a real TTL chip gets hot within seconds. The Digital page marks it as burnt and asks you to place a new one.</p>
     </section>
 
     <section id="levels" class="g-sec">
@@ -106,7 +107,7 @@
 
     <section id="colours" class="g-sec">
       <h2>Wire colours</h2>
-      <p>Wire colour does nothing electrically, but a tidy board is one you can debug. The logic bench uses this scheme when wire colour is set to automatic.</p>
+      <p>Wire colour does nothing electrically, but a tidy board is one you can debug. The Digital page uses this scheme when wire colour is set to automatic.</p>
       <ul class="colour-key">
         <li><span style="--c:#d62b2b"></span><strong>Red</strong> +5 V and anything tied HIGH</li>
         <li><span style="--c:#23262a"></span><strong>Black</strong> ground and anything tied LOW</li>
@@ -132,7 +133,7 @@
         <li><strong>Is every chip across the channel and the right way round?</strong> Notch on the left, every leg in its own strip.</li>
         <li><strong>Are the inputs arriving?</strong> Flip each switch and probe the chip pin it should reach. If the probe says FLOAT, the wire is in the wrong strip.</li>
         <li><strong>Follow the signal one gate at a time.</strong> Probe each gate output and compare with the truth table. The first wrong output is where the fault is.</li>
-        <li><strong>Check for two outputs on one node.</strong> Two outputs wired together fight; the probe shows an in-between level (CLASH on the logic bench).</li>
+        <li><strong>Check for two outputs on one node.</strong> Two outputs wired together fight; the probe shows an in-between level (CLASH on the Digital page).</li>
       </ol>
     </section>
 
@@ -140,7 +141,7 @@
       <h2>Pinout library</h2>
       <p>Each chip is drawn the way it sits on the breadboard: notch on the left, pin 1 bottom-left. The table under each drawing lists which pins are inputs and which are outputs, gate by gate. A bar over a name means active-low.</p>
       <div class="pin-tools">
-        <input class="input g-search" id="pinSearch" type="search" placeholder="Filter: 74151, counter, flip-flop…" aria-label="Filter chips">
+        <input class="input g-search" id="pinSearch" type="search" placeholder="74151, counter, flip-flop" aria-label="Filter chips">
         <span class="pin-legend"><span><i style="background:#b9c0c4"></i>input</span><span><i style="background:#d4a73a"></i>output</span><span><i style="background:#e05555"></i>power</span></span>
       </div>
       <div class="pin-grid" id="pinGrid"></div>

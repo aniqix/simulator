@@ -171,7 +171,7 @@ const DC_PARTS = {
     fn: 'Mechanical support for the poles and a protective cover. It also carries the flux from one pole to the next, completing the magnetic circuit.',
     where: 'The outer cylindrical frame.', connects: 'No electrical connection. Earthed.',
     build: 'Cast iron in small machines; cast or rolled steel in larger ones, which carries flux better.' },
-  pole: { name: 'Main pole (pole core)', badge: pt(152, 90).map((v, i) => v + (i ? 18 : 0)),
+  pole: { name: 'Main pole (pole core)', badge: pt(152, 90).map((v, i) => v + (i ? 22 : 0)),
     fn: 'Carries the field winding and guides the main flux into the air gap.',
     where: 'Bolted to the inside of the yoke, alternately N and S.', connects: 'Magnetic only.',
     build: 'Laminated steel, riveted together, to reduce eddy-current loss from flux ripple.' },
@@ -282,7 +282,7 @@ function buildUpExplorer() {
       <polyline points="${curve.join(' ')}" class="hw-curve"/>
       <path d="M${x(0)},${y(0)} L${x(iEnd)},${y(R * iEnd)}" class="hw-line2"/>
       <circle cx="${x(If)}" cy="${y(E)}" r="6" class="hw-pt"/>
-      <text x="400" y="238" class="hw-tick" text-anchor="end">field current I<tspan dy="3" font-size="8">f</tspan> (A)</text><text x="44" y="11" class="hw-tick">generated EMF (V)</text>`;
+      <text x="400" y="236" class="hw-tick" text-anchor="end">field current I<tspan dy="2" font-size="8">f</tspan><tspan dy="-2"> (A)</tspan></text><text x="44" y="11" class="hw-tick">generated EMF (V)</text>`;
   };
   const sR = slider('Field circuit resistance', { min: 100, max: 900, step: 10, value: 250, unit: 'Ω' }, run);
   const sN = slider('Speed', { min: 600, max: 1800, step: 20, value: 1500, unit: 'rpm' }, run);
@@ -337,7 +337,7 @@ const sMotorTheory = () => [el('div', { class: 'hw-grid' },
     P('A current-carrying conductor in a magnetic field feels a force F = B I l (Fleming\'s left-hand rule). The forces on the armature conductors produce torque, and the commutator keeps that torque in one direction as the armature turns.'),
     formula([['Torque', 'Tₐ = 0.159 P Φ Z Iₐ / A ∝ Φ Iₐ'], ['Back EMF', 'E<sub>b</sub> = P Φ Z N / (60 A)'], ['Voltage equation', 'V = E<sub>b</sub> + Iₐ Rₐ'], ['Speed', 'N ∝ (V − Iₐ Rₐ) / Φ']])),
   card('Why a starter',
-    P('At standstill the back EMF is zero, so only the small armature resistance limits the current: Iₐ = V / Rₐ. For 220 V and Rₐ = 0.6 Ω that is about 370 A, many times rated. The starter puts resistance in series with the armature and cuts it out step by step as the speed, and with it E<sub>b</sub>, builds up.'),
+    el('p', { html: 'At standstill the back EMF is zero, so only the small armature resistance limits the current: Iₐ = V / Rₐ. For 220 V and Rₐ = 0.6 Ω that is about 370 A, many times rated. The starter puts resistance in series with the armature and cuts it out step by step as the speed, and with it E<sub>b</sub>, builds up.' }),
     table(['Part', 'Job'], [
       ['Starting resistance (studs)', 'Limits the starting current; cut out as the handle moves to RUN.'],
       ['NVC (no-volt coil)', 'Holds the handle at RUN. The field current flows through it, so if the supply fails or the field circuit opens, the handle springs back to OFF. This protects against restarting without resistance and against run-away on an open field.'],

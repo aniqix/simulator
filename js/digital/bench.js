@@ -130,7 +130,7 @@ export function benchToolbar(bench, { editable }) {
     lockButton(),
     FEATURES.help ? helpButton({ lab: 'digital' }) : '',
   );
-  const lv = b('Logic levels', 'Colour every wire by its logic level', (e) => {
+  const lv = b(icon('labels') + '<span>Logic levels</span>', 'Colour every wire by its logic level', (e) => {
     bench.board.levelView = !bench.board.levelView;
     e.currentTarget.setAttribute('aria-pressed', String(bench.board.levelView));
     bench.board.render();

@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>About · Simulator</title>
-  <meta name="description" content="Why Benchnote exists, what it covers, how the simulators work, and who made it.">
+  <meta name="description" content="What Simulator covers, how it calculates, where it differs from a real bench, and who made it.">
   <meta name="author" content="Talha Yaseer Abeer">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
@@ -18,59 +18,48 @@
   <link rel="stylesheet" href="css/guide.css">
 </head>
 <body>
-  <main class="wrap about">
+  <main class="wrap guide">
     <header class="page-head">
-      <h1>About Benchnote</h1>
-      <p>Lab time is short and a trainer board is not always in reach. Benchnote puts a breadboard and a full set of bench instruments in your browser, so you can build and test any circuit whenever you want: before a lab, for a project idea, or just to see what happens.</p>
+      <h1>About Simulator</h1>
+      <p>A free electronics lab in the browser: a breadboard with bench instruments, a schematic editor, and the calculators and reference pages that go with them.</p>
     </header>
 
-    <div class="about-grid">
-      <section>
-        <h2>Why Benchnote exists</h2>
-        <p class="about-purpose">Benchnote is a free virtual electronics lab for electrical and electronic engineering students. Its main purpose is simple: give every student a breadboard they can practise on anytime, without needing a trainer kit, a lab slot or even a computer. You can build any digital or analog circuit, test it with real bench instruments and see exactly where it goes wrong. The most common lab experiments come ready-made as examples, with tools to find faults, practise for lab exams and check your work, so that you walk into the real lab already confident.</p>
+    <section class="g-sec">
+      <h2>What is in it</h2>
+      <dl class="ab-list">
+        <dt><a href="index.html">Breadboard</a></dt>
+        <dd>Resistors, capacitors, inductors, diodes, transistors, the 741, a 555, a 7805 and logic chips on one board, with a power supply, function generator, multimeter, two ammeters and a two-channel oscilloscope. The common analog lab experiments are built in, with a check, a hidden fault to find and a timed exam.</dd>
+        <dt><a href="digital.html">Digital</a></dt>
+        <dd>30 TTL chips from gates to counters and shift registers, with switches, LEDs, a 7-segment display, a clock and a logic probe. It reports unpowered chips, floating inputs, shorts and outputs that fight each other.</dd>
+        <dt><a href="sandbox.html">Schematic</a></dt>
+        <dd>Draw a circuit as symbols and watch voltages and currents while it runs.</dd>
+        <dt><a href="toolkit.html">Tools</a></dt>
+        <dd>Calculators for colour codes, dividers, filters, op-amps, the 555 and number bases, and a K-map solver for two to six variables.</dd>
+        <dt><a href="breadboard.html">Reference</a></dt>
+        <dd>Breadboard basics with a pinout for every chip, a printable revision sheet, and wiring for transformer and DC machine tests.</dd>
+      </dl>
+      <p>Your boards are saved in this browser, on this device only.</p>
+    </section>
 
-        <h2>The practice breadboard</h2>
-        <p>This is the heart of Benchnote. The <a href="practice.html">practice breadboard</a> has every part in one place: logic chips next to resistors, transistors, op-amps, a 555 timer and a 7805 regulator, with a power supply, function generator, multimeter, ammeters and an oscilloscope. The <a href="digital.html">Digital</a> and <a href="analog.html">Analog</a> labs each have their own free breadboard with just their own parts.</p>
-        <ul class="g-list">
-          <li><strong>Digital:</strong> 30 TTL chips from gates to counters and shift registers, with 8 switches, 8 LEDs, a 7-segment display, a clock, pulsers and a logic probe. The trainer tells you about unpowered chips, floating inputs, shorts and outputs fighting each other.</li>
-          <li><strong>Analog:</strong> resistors, capacitors, inductors, diodes, LEDs, Zeners, transistors and the 741 op-amp, with a ±12 V supply, two variable supplies, a function generator, a multimeter, two ammeters, a two-channel oscilloscope, switches, a current source and a potentiometer.</li>
-          <li>Tap a part onto a hole, drag wires between any two points, and your board is saved on your device.</li>
-        </ul>
+    <section class="g-sec">
+      <h2>How it calculates</h2>
+      <p>The digital board is reduced to electrical nodes, and every chip is evaluated until the circuit settles. The analog board is solved with modified nodal analysis and Newton-Raphson iteration, the methods SPICE uses, with simpler device models.</p>
+      <h3>Where it differs from a real bench</h3>
+      <ul class="g-list">
+        <li>Parts are ideal, with no temperature change and no loose wires. Realistic mode on the Breadboard adds tolerance, meter error and parts that burn out.</li>
+        <li>Ringing in an RLC circuit dies out faster than it should.</li>
+        <li>Transistors have no Early effect, and diodes and transistors have no junction capacitance.</li>
+        <li>The 741 has no slew-rate limit.</li>
+      </ul>
+      <p>Use it to understand and rehearse, and trust your instruments in the lab.</p>
+    </section>
 
-        <h2>Ready-made examples</h2>
-        <p>The most common lab experiments are already built for you as examples: logic gates, adders, decoders, flip-flops and counters on the digital side; Ohm's law, network theorems, a Wheatstone bridge, filters, rectifiers, transistors, op-amps, a 555 blinker and a 7805 supply on the analog side. Each one shows the aim and theory, the circuit wired step by step, and an empty board where you can build it yourself and have it checked. They are a starting point, not a limit: anything you can wire, you can test.</p>
-
-        <h2>Practise like it's the real lab</h2>
-        <ul class="g-list">
-          <li><strong>Find the fault:</strong> every example can be loaded with one hidden mistake, such as a wire one hole off, a missing ground, a wrong resistor or a diode in backwards. Track it down with the meters, fix it and check.</li>
-          <li><strong>Lab exam practice:</strong> a random experiment, an empty board and a timer, graded when you submit.</li>
-          <li><strong>Observation table and graph:</strong> record readings as you vary a source and plot them straight away.</li>
-        </ul>
-
-        <h2>Also included</h2>
-        <ul class="g-list">
-          <li><strong>K-Map solver</strong> for two to six variables, with prime implicants and the tabular working.</li>
-          <li><strong>Tools</strong> for colour codes, dividers, filters, op-amp gain, the 555 timer and number bases.</li>
-          <li><strong>Breadboard basics</strong> with a pinout for every chip, and a printable <strong>revision sheet</strong>.</li>
-        </ul>
-
-        <h2>How the simulation works</h2>
-        <p>The digital trainer reduces the breadboard to electrical nodes and evaluates every chip until the circuit settles. The analog trainer solves the circuit with modified nodal analysis and Newton–Raphson iteration, the same family of methods SPICE uses, with simplified device models.</p>
-        <p class="note">Results are close to a real bench but not identical. Real components have tolerances and real wires come loose. Use Benchnote to understand and rehearse, and trust your lab instruments on the day.</p>
-      </section>
-
-      <aside class="about-card">
-        <h2>Credits</h2>
-        <p>Designed and developed by</p>
-        <p class="about-name">Talha Yaseer Abeer</p>
-        <p class="hint">Electrical and Electronic Engineering</p>
-        <hr>
-        <p>Feedback and suggestions for new experiments are welcome on the project's GitHub page.</p>
-        <a class="btn btn--sm" href="https://github.com/abeeryaseer24/Hardware-Simulator">View on GitHub</a>
-        <hr>
-        <p class="hint">© 2026 Talha Yaseer Abeer. All rights reserved. Benchnote may be used freely for personal study. Redistribution or reuse of the code or content requires the author's permission.</p>
-      </aside>
-    </div>
+    <section class="g-sec">
+      <h2>Credits and licence</h2>
+      <p>Simulator is based on <a href="https://github.com/abeeryaseer24/Hardware-Simulator">Benchnote / Hardware-Simulator</a> by <a href="https://github.com/abeeryaseer24">Talha Yaseer Abeer</a>. The simulation code, the experiments and most of the teaching text are the original author's work.</p>
+      <p>This version has a new interface and is maintained by <a href="https://github.com/aniqix">aniqix</a>, who is extending it for university EEE courses. The source is on <a href="https://github.com/aniqix/Hardware-Simulator">GitHub</a>.</p>
+      <p>© 2026 Md. Talha Yaseer Abeer. Released under the <a href="https://github.com/aniqix/Hardware-Simulator/blob/main/LICENSE">MIT License</a>: you may use, change and share it as long as the copyright notice stays with it.</p>
+    </section>
   </main>
   <script type="module">
     import { mountChrome, mountFooter } from './js/shared/site.js';
