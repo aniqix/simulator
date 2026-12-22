@@ -25,6 +25,9 @@ export const legend = (items) => el('div', { class: 'th-legend' }, ...items.map(
 /** Worked numbers. rows: [[quantity, formula, value]], quantity and formula may hold <sub>. */
 export const worked = (rows) => el('table', { class: 'table th-table' }, el('tbody', {}, ...rows.map(([q, f, v]) => el('tr', {}, el('th', { scope: 'row', html: q }), el('td', { html: f }), el('td', { class: 'mono' }, v)))));
 
+/** A plain table. Cells may hold markup. */
+export const sheet = (head, rows) => el('div', { class: 'th-scroll' }, el('table', { class: 'table th-sheet' }, el('thead', {}, el('tr', {}, ...head.map(h => el('th', { scope: 'col', html: String(h) })))), el('tbody', {}, ...rows.map(r => el('tr', {}, ...r.map(c => el('td', { class: 'mono', html: String(c) })))))));
+
 /** The frame every topic uses: picture on the left, controls on the right, numbers below. */
 export function layout(host, { top, controls, more = [] }) {
   const say = el('p', { class: 'th-say', 'aria-live': 'polite' }), head = el('div', { class: 'th-head' }), box = el('div', { class: 'th-box' });
@@ -33,10 +36,10 @@ export function layout(host, { top, controls, more = [] }) {
   return { say, head, box, side };
 }
 
-/** Redraw when the box changes width. */
+/** Redraw when the box changes width. A picture too tall for the screen does not stay in view on a phone. */
 export function autosize(box, draw) {
   let w = 0;
-  new ResizeObserver(() => { if (box.clientWidth && box.clientWidth !== w) { w = box.clientWidth; draw(); } }).observe(box);
+  new ResizeObserver(() => { box.parentNode.classList.toggle('tall', box.parentNode.offsetHeight > innerHeight * 0.55); if (box.clientWidth && box.clientWidth !== w) { w = box.clientWidth; draw(); } }).observe(box);
 }
 
 /** Axes, a hairline grid and a clipped layer to draw in. */
@@ -65,6 +68,18 @@ export function plot(W, H, { x: [x0, x1], y: [y0, y1], xLabel = '', yLabel = '',
     root.addEventListener('pointerleave', () => { hair.setAttribute('visibility', 'hidden'); tip.hidden = true; });
   };
   return { root, X, Y, W, H, m, g, add, text, line, hover };
+}
+
+/** Makes a drawn input wave clickable, and reachable with Tab and the arrow keys. span(k) gives the start and end of part k. */
+export function inputWave(p, box, { row, y, h, name, values, span, toggle }) {
+  values.forEach((v, k) => {
+    const [a, b] = span(k), at = `${row}.${k}`, cell = p.add('rect', { x: p.X(a), y: p.Y(y) + 1, width: p.X(b) - p.X(a), height: h - 2, class: 'th-cell', role: 'button', tabindex: k ? -1 : 0, 'data-at': at, 'aria-label': `${name}, part ${k + 1} of ${values.length}: ${v}` });
+    cell.addEventListener('click', () => toggle(values, k, at));
+    cell.addEventListener('keydown', (e) => {
+      const go = { ArrowRight: [0, 1], ArrowLeft: [0, -1], ArrowDown: [1, 0], ArrowUp: [-1, 0] }[e.key];
+      if (go) { box.querySelector(`[data-at="${row + go[0]}.${k + go[1]}"]`)?.focus(); e.preventDefault(); } else if (e.key === ' ' || e.key === 'Enter') { toggle(values, k, at); e.preventDefault(); }
+    });
+  });
 }
 
 /** A clock for a moving picture, with its pause button. It rests while the picture is out of sight. */

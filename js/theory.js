@@ -5,6 +5,7 @@ const TOPICS = [
   { id: 'diode', group: 'Analog', title: 'Diode circuits', lead: 'How diodes cut a waveform, shift it, and turn AC into DC with some ripple left.' },
   { id: 'convert', group: 'Digital', title: 'DAC and ADC', lead: 'How a code becomes a voltage, and how three converters find the code of a voltage.' },
   { id: 'timing', group: 'Digital', title: 'Flip-flops and counters', lead: 'Timing diagrams that follow the inputs you draw, and the delays that decide how fast a counter can run.' },
+  { id: 'fsm', group: 'Digital', title: 'State machines', lead: 'A machine that finds a pattern in a stream of bits, from its state diagram to its flip-flop equations.' },
 ];
 
 mountChrome('theory');

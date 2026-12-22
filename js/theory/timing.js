@@ -2,7 +2,7 @@
 
 // ---------------------------------------------------------------- flip-flop
 // The clock rises at 2, 6, 10... and falls at 4, 8, 12... Inputs may change at odd times only, never at an edge.
-export const CLOCKS = 8, CELLS = 17, cellAt = (t) => Math.floor((t + 1) / 2);
+export const CLOCKS = 8, cellAt = (t) => Math.floor((t + 1) / 2);
 export const clockAt = (t) => (t % 4 >= 2 ? 1 : 0);
 
 /** What the inputs ask for: [next Q (null when not allowed), in words]. */

@@ -199,6 +199,15 @@
 .th-state { fill: var(--surface-highest); stroke: var(--surface-low); stroke-width: 2; }
 .th-state.bad { fill: var(--error); stroke: none; }
 .th-table tr.now > * { background: var(--surface-high); }
+.th-node { fill: var(--surface-highest); stroke: var(--outline); stroke-width: 1.5; }
+.th-node.now { fill: var(--secondary-container); stroke: var(--primary); stroke-width: 2; }
+.th-name { fill: var(--on-surface); font-size: 14px; font-weight: 500; }
+.th-edge { fill: none; stroke: var(--outline); stroke-width: 1.5; stroke-linejoin: round; }
+.th-edge.now { stroke: var(--primary); stroke-width: 2.5; }
+.th-lab { display: grid; gap: 8px; margin: 0 0 8px; font-size: 14px; line-height: 20px; }
+.th-h { margin: 0 0 8px; font-size: 16px; line-height: 24px; font-weight: 500; }
+.th-scroll { overflow-x: auto; margin-bottom: 24px; }
+.th-sheet :is(td, th) { padding-inline: 8px; white-space: nowrap; }
 .th-diagram { margin-bottom: 16px; }
 .th-diagram .schem { width: 100%; max-height: 320px; }
 .th-diagram .schem .sc-val { font-size: 14px; }
@@ -244,6 +253,7 @@
   .th-page { width: calc(100% - 32px); }
   /* the picture stays in view while a slider under it moves */
   .th-fig { position: sticky; top: calc(var(--bar-h) + 4px); z-index: 4; margin: 0 -8px; padding: 4px 12px 12px; }
+  .th-fig.tall { position: relative; top: 0; }
   .th-table th { width: 30%; white-space: normal; }
   .th-legend { font-size: 12px; line-height: 16px; gap: 4px 12px; }
 }

@@ -118,3 +118,31 @@ test('timing: input waves can be changed, and the counters explain themselves', 
   await page.getByRole('link', { name: 'Open on the breadboard' }).click(); await expect(page).toHaveURL(/digital\.html\?.*exp=chaser-4017/);
   w.done();
 });
+
+test('state machines: every pattern is found, and the equations rebuild the table', async ({ page }) => {
+  await page.goto('theory.html');
+  const bad = await page.evaluate(async () => {
+    const T = await import('/js/theory/fsm.js'), bad = [], val = (str, env) => +str.split(' + ').some(t => t === '1' || (t !== '0' && [...t.matchAll(/(y\d|w)(′?)/g)].every(([, v, p]) => env[v] === (p ? 0 : 1))));
+    const w = Array.from({ length: 200 }, (_, i) => (i * i * 7 + (i >> 2) * 5 + (i >> 4)) >> 1 & 1);
+    for (let len = 2; len <= 4; len++) for (let v = 0; v < 2 ** len; v++) for (const overlap of [true, false]) for (const mealy of [true, false]) {
+      const p = v.toString(2).padStart(len, '0'), mc = T.machine({ pattern: p, overlap, mealy }), r = T.run(mc, w); let str = '';
+      const want = w.map(b => { str += b; const hit = str.endsWith(p); if (hit && !overlap) str = ''; return +hit; }), got = mealy ? r.z : r.z.slice(1);
+      if (got.some((z, i) => z !== want[i])) bad.push([p, overlap, mealy]);
+      for (const ff of ['D', 'JK', 'T']) for (const gray of [true, false]) { const y = T.synth(mc, ff, gray), eq = Object.fromEntries(y.eqs); for (const q of y.rows) { const env = { w: q.b }; for (let j = 0; j < y.n; j++) env['y' + j] = q.from >> j & 1; let to = 0; for (let j = 0; j < y.n; j++) { const c = env['y' + j]; to |= (ff === 'D' ? val(eq['D' + j], env) : ff === 'T' ? c ^ val(eq['T' + j], env) : c ? 1 - val(eq['K' + j], env) : val(eq['J' + j], env)) << j; } if (to !== q.to || val(eq.z, env) !== q.z) bad.push([p, ff, gray]); } }
+    }
+    return bad;
+  });
+  expect(bad).toEqual([]);
+});
+
+test('state machines: the page follows the pattern, the machine and the input', async ({ page }) => {
+  const w = watchErrors(page);
+  await at(page, 'fsm');
+  await expect(page.locator('.th-node')).toHaveCount(4); await expect(say(page)).toContainText('one clock after 101');
+  await page.getByRole('button', { name: 'Mealy' }).click(); await expect(page.locator('.th-node')).toHaveCount(3); await expect(say(page)).toContainText('same clock');
+  const field = page.getByLabel('Pattern to find'); await field.fill('12'); await expect(field).toHaveAttribute('aria-invalid', 'true'); await expect(page.locator('.th-node')).toHaveCount(3);
+  await field.fill('1101'); await expect(page.locator('.th-node')).toHaveCount(4);
+  await page.getByRole('button', { name: 'JK', exact: true }).click(); await expect(page.locator('.th-table:visible')).toContainText('J1');
+  const cell = page.locator('[data-at="0.6"]'); await cell.click(); await expect(cell).toHaveAttribute('aria-label', /: 0$/); await expect(say(page)).toContainText('never contains 1101');
+  await expectCleanText(page); w.done();
+});

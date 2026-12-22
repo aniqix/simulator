@@ -1,7 +1,7 @@
 // Flip-flop and counter timing: inputs you can draw, outputs that follow the clock.
 import { el, svg, slider } from '../shared/site.js';
-import { seg, check, legend, worked, layout, autosize, plot, player } from './kit.js';
-import { CLOCKS, CELLS, clockAt, rule, flipflop, modulus, count, fmax, GATE } from './timing.js';
+import { seg, check, legend, worked, layout, autosize, plot, player, inputWave } from './kit.js';
+import { CLOCKS, clockAt, rule, flipflop, modulus, count, fmax, GATE } from './timing.js';
 
 const bits = (str) => [...str].map(Number);
 const PINS = { D: ['D'], T: ['T'], JK: ['J', 'K'], SR: ['S', 'R'] }, START = { D: ['01011001001100110', '0'.repeat(17)], T: ['01111001111001111', '0'.repeat(17)], JK: ['01110001110011100', '00011100110011110'], SR: ['01100011000111000', '00011000011001100'] };
@@ -24,15 +24,7 @@ function drawFlipflop(box, toggle) {
   rows.forEach((row, i) => {
     const r = i + 1; name(r, row.name, row.low);
     p.line(row.cells.flatMap((v, k) => [[Math.max(0, 2 * k - 1), level(r, v)], [Math.min(end, 2 * k + 1), level(r, v)]]), 'th-a');
-    row.cells.forEach((v, k) => {
-      const a = Math.max(0, 2 * k - 1), b = Math.min(end, 2 * k + 1);
-      const cell = p.add('rect', { x: p.X(a), y: p.Y(r) + 1, width: p.X(b) - p.X(a), height: rh - 2, class: 'th-cell', role: 'button', tabindex: k ? -1 : 0, 'data-at': `${i}.${k}`, 'aria-label': `${row.name}, part ${k + 1} of ${CELLS}: ${v}` });
-      cell.addEventListener('click', () => toggle(row.cells, k, `${i}.${k}`));
-      cell.addEventListener('keydown', (e) => {
-        const go = { ArrowRight: [0, 1], ArrowLeft: [0, -1], ArrowDown: [1, 0], ArrowUp: [-1, 0] }[e.key];
-        if (go) { box.querySelector(`[data-at="${i + go[0]}.${k + go[1]}"]`)?.focus(); e.preventDefault(); } else if (e.key === ' ' || e.key === 'Enter') { toggle(row.cells, k, `${i}.${k}`); e.preventDefault(); }
-      });
-    });
+    inputWave(p, box, { row: i, y: r, h: rh, name: row.name, values: row.cells, span: (k) => [Math.max(0, 2 * k - 1), Math.min(end, 2 * k + 1)], toggle });
   });
   for (const [r, inv] of [[R - 2, 0], [R - 1, 1]]) {
     name(r, 'Q', inv); let run = [];
