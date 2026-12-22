@@ -15,6 +15,7 @@ const NAV = [
   ] },
   { label: 'Reference', icon: 'reference', pages: [
     { href: 'breadboard.html', label: 'Breadboard basics', key: 'breadboard' },
+    { href: 'theory.html', label: 'Theory', key: 'theory' },
     { href: 'revision.html', label: 'Revision sheet', key: 'revision' },
     { href: 'hardware.html', label: 'Transformer and DC machines', key: 'hardware' },
     { href: 'about.html', label: 'About', key: 'about' },
@@ -138,6 +139,17 @@ export function fmtSI(v, unit = '', digits = 3) {
     if (a >= f * 0.9995) return +(v / f).toPrecision(digits) + ' ' + p + unit;
   }
   return v.toExponential(2) + ' ' + unit;
+}
+
+// A slider with its value beside it and a box to type an exact one.
+export function slider(label, value, min, max, step, fmt, onInput, log) {
+  const out = el('output', { class: 'ins-val' }, fmt(value));
+  const toPos = (v) => (log ? Math.log10(v) : v), fromPos = (p) => (log ? 10 ** p : p);
+  const r = el('input', { type: 'range', min: toPos(min), max: toPos(max), step: log ? 0.01 : step, value: toPos(value), 'aria-label': label });
+  const box = el('input', { class: 'input mono ins-box', value: String(+value.toPrecision(4)), 'aria-label': label + ' value' });
+  r.addEventListener('input', () => { let v = fromPos(+r.value); if (!log) v = Math.round(v / step) * step; v = +v.toPrecision(4); out.textContent = fmt(v); box.value = String(v); onInput(v); });
+  box.addEventListener('change', () => { const v = parseSI(box.value); if (isFinite(v)) { const c = Math.max(min, Math.min(max, v)); r.value = toPos(c); out.textContent = fmt(c); onInput(c); } });
+  return el('div', { class: 'ins-row' }, el('div', { class: 'ins-top' }, el('span', {}, label), out), el('div', { class: 'ins-ctl' }, r, box));
 }
 
 // Offline support: store the app on this device after the first visit.

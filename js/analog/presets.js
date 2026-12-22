@@ -1,9 +1,9 @@
 // Ready-made circuits. Coordinates are in grid units (1 unit = 20 px).
 import { G } from './engine.js';
 
-const two = (type, x1, y1, x2, y2, props = {}) => ({ type, p: [[x1 * G, y1 * G], [x2 * G, y2 * G]], ...props });
-const one = (type, x, y, props = {}) => ({ type, p: [[x * G, y * G]], ...props });
-const W = (x1, y1, x2, y2) => two('wire', x1, y1, x2, y2);
+export const two = (type, x1, y1, x2, y2, props = {}) => ({ type, p: [[x1 * G, y1 * G], [x2 * G, y2 * G]], ...props });
+export const one = (type, x, y, props = {}) => ({ type, p: [[x * G, y * G]], ...props });
+export const W = (x1, y1, x2, y2) => two('wire', x1, y1, x2, y2);
 
 export const PRESETS = [
   {

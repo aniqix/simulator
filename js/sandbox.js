@@ -927,7 +927,15 @@ syncRun();
 (function boot() {
   const m = location.hash.match(/#c=([\w+/-]+)/);
   if (m) {
-    try { restore(decodeURIComponent(escape(atob(m[1])))); history.replaceState(null, '', location.pathname); fit(); toast('Opened the shared circuit.'); snapshot(); requestAnimationFrame(loop); return; }
+    try {
+      const shared = decodeURIComponent(escape(atob(m[1]))), own = localStorage.getItem(STORE);
+      JSON.parse(shared);
+      if (own) try { restore(own); undo.push(lastSnap); } catch { /* nothing readable to keep */ }
+      restore(shared); lastSnap = JSON.stringify(serialize());
+      history.replaceState(null, '', location.pathname); fit(); requestAnimationFrame(loop);
+      toast(undo.length ? 'Circuit opened. Undo brings back the one you had.' : 'Circuit opened.');
+      return;
+    }
     catch { toast('That share link is damaged.', 'bad'); }
   }
   const want = new URLSearchParams(location.search).get('c');

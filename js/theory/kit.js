@@ -1,0 +1,79 @@
+// Shared pieces for the theory pictures: a plot, a legend, a clock, a table of worked numbers.
+import { el, svg } from '../shared/site.js';
+import { icon } from '../shared/icons.js';
+import { niceTicks } from '../analog/plot.js';
+
+let ids = 0;
+
+/** One choice out of a few. options: [[value, text]] */
+export function seg(options, value, onPick, label) {
+  const box = el('div', { class: 'seg', role: 'group', 'aria-label': label });
+  box.append(...options.map(([v, text]) => el('button', {
+    type: 'button', 'aria-pressed': String(v === value),
+    onclick: (e) => { for (const b of box.children) b.setAttribute('aria-pressed', String(b === e.currentTarget)); onPick(v); },
+  }, text)));
+  return box;
+}
+
+export const check = (text, value, onChange) => el('label', { class: 'sw-tog' }, el('input', { type: 'checkbox', checked: value, onchange: (e) => onChange(e.target.checked) }), text);
+
+/** items: [[class of the line, text]] */
+export const legend = (items) => el('div', { class: 'th-legend' }, ...items.map(([c, t]) => el('span', {}, el('i', { class: c }), t)));
+
+/** Worked numbers. rows: [[quantity, formula, value]], quantity and formula may hold <sub>. */
+export const worked = (rows) => el('table', { class: 'table th-table' }, el('tbody', {}, ...rows.map(([q, f, v]) => el('tr', {}, el('th', { scope: 'row', html: q }), el('td', { html: f }), el('td', { class: 'mono' }, v)))));
+
+/** The frame every topic uses: picture on the left, controls on the right, numbers below. */
+export function layout(host, { top, controls, more = [] }) {
+  const say = el('p', { class: 'th-say', 'aria-live': 'polite' }), head = el('div', { class: 'th-head' }), box = el('div', { class: 'th-box' });
+  const side = el('div', { class: 'th-side' }, ...controls);
+  host.append(el('div', { class: 'th' }, ...(top ? [el('div', { class: 'th-top' }, top)] : []), el('figure', { class: 'th-fig' }, head, box), side, say, el('div', { class: 'th-more' }, ...more)));
+  return { say, head, box, side };
+}
+
+/** Redraw when the box changes width. */
+export function autosize(box, draw) {
+  let w = 0;
+  new ResizeObserver(() => { if (box.clientWidth && box.clientWidth !== w) { w = box.clientWidth; draw(); } }).observe(box);
+}
+
+/** Axes, a hairline grid and a clipped layer to draw in. */
+export function plot(W, H, { x: [x0, x1], y: [y0, y1], xLabel = '', yLabel = '', m, xTicks, yTicks, xFmt = String, yFmt = String, label }) {
+  m = { l: 44, r: 16, t: 24, b: 40, ...m };
+  const root = svg('svg', { viewBox: `0 0 ${W} ${H}`, width: W, height: H, class: 'th-svg', role: 'img', 'aria-label': label }), id = 'th' + ids++;
+  const X = (v) => m.l + (v - x0) / (x1 - x0) * (W - m.l - m.r), Y = (v) => H - m.b - (v - y0) / (y1 - y0) * (H - m.t - m.b);
+  const add = (tag, a, into = root) => { const n = svg(tag, a); into.append(n); return n; };
+  const text = (x, y, str, cls = 'th-t', anchor = 'start', into = root) => { const n = add('text', { x, y, class: cls, 'text-anchor': anchor }, into); n.textContent = str; return n; };
+  for (const v of xTicks || niceTicks(x0, x1, Math.max(3, Math.round((W - m.l - m.r) / 80)))) { add('line', { x1: X(v), x2: X(v), y1: m.t, y2: H - m.b, class: v === 0 ? 'th-axis' : 'th-grid' }); text(X(v), H - m.b + 16, xFmt(v), 'th-n', 'middle'); }
+  for (const v of yTicks || niceTicks(y0, y1, Math.max(3, Math.round((H - m.t - m.b) / 56)))) { add('line', { x1: m.l, x2: W - m.r, y1: Y(v), y2: Y(v), class: v === 0 ? 'th-axis' : 'th-grid' }); text(m.l - 8, Y(v) + 4, yFmt(v), 'th-n', 'end'); }
+  text((m.l + W - m.r) / 2, H - m.b + 33, xLabel, 'th-l', 'middle'); text(m.l, m.t - 10, yLabel, 'th-l');
+  add('rect', { x: m.l, y: m.t, width: W - m.l - m.r, height: H - m.t - m.b }, add('clipPath', { id }));
+  const g = add('g', { 'clip-path': `url(#${id})` });
+  const line = (pts, cls, into = g) => add('path', { d: pts.map(([a, b], i) => (i ? 'L' : 'M') + X(a).toFixed(1) + ',' + Y(b).toFixed(1)).join(' '), class: cls }, into);
+  /** Values under the pointer. read(x) gives the lines of the tip, or null. */
+  const hover = (read) => {
+    const hair = add('line', { y1: m.t, y2: H - m.b, class: 'th-hair', visibility: 'hidden' }), tip = el('div', { class: 'th-tip', hidden: true });
+    root.addEventListener('pointermove', (e) => {
+      const r = root.getBoundingClientRect(), px = e.clientX - r.left, py = e.clientY - r.top, v = x0 + (px - m.l) / (W - m.l - m.r) * (x1 - x0), lines = v >= x0 && v <= x1 && py > m.t && py < H - m.b ? read(v) : null;
+      hair.setAttribute('visibility', lines ? 'visible' : 'hidden'); tip.hidden = !lines; if (!lines) return;
+      if (!tip.isConnected) root.after(tip);
+      hair.setAttribute('x1', px); hair.setAttribute('x2', px);
+      tip.replaceChildren(...lines.map(l => el('div', {}, l))); tip.style.left = (px > W / 2 ? px - 12 - tip.offsetWidth : px + 12) + 'px'; tip.style.top = m.t + 8 + 'px';
+    });
+    root.addEventListener('pointerleave', () => { hair.setAttribute('visibility', 'hidden'); tip.hidden = true; });
+  };
+  return { root, X, Y, W, H, m, g, add, text, line, hover };
+}
+
+/** A clock for a moving picture, with its pause button. It rests while the picture is out of sight. */
+export function player(box, frame) {
+  let on = !matchMedia('(prefers-reduced-motion: reduce)').matches, t = 0, last = 0;
+  const btn = el('button', { class: 'icon-btn', type: 'button', onclick: () => { on = !on; paint(); } });
+  const paint = () => { btn.innerHTML = icon(on ? 'pause' : 'play'); btn.title = on ? 'Pause' : 'Play'; btn.setAttribute('aria-label', btn.title); };
+  const tick = (now) => { if (on && box.offsetParent) { t += Math.min(0.1, (now - last) / 1000); frame(t); } last = now; requestAnimationFrame(tick); };
+  paint(); requestAnimationFrame(tick);
+  return btn;
+}
+
+/** A button that opens a circuit on the Schematic page. */
+export const openSchematic = (get) => el('button', { class: 'btn btn--tonal', type: 'button', onclick: () => { location.href = 'sandbox.html#c=' + btoa(JSON.stringify(get()).replace(/[^\0-\x7f]/g, (c) => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0'))).replace(/=+$/, ''); } }, 'Open in Schematic');

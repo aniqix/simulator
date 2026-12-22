@@ -3,7 +3,7 @@ const { test, expect } = require('@playwright/test');
 const { watchErrors, expectCleanText } = require('./helpers');
 
 const PAGES = ['index.html', 'analog.html', 'practice.html', 'digital.html', 'kmap.html', 'sandbox.html',
-  'breadboard.html', 'revision.html', 'toolkit.html', 'about.html', 'hardware.html'];
+  'breadboard.html', 'revision.html', 'theory.html', 'toolkit.html', 'about.html', 'hardware.html'];
 
 for (const p of PAGES) {
   test(`${p} loads cleanly @phone`, async ({ page }) => {
