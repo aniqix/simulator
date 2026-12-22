@@ -187,3 +187,43 @@ test('PLA: the connections make the functions asked for', async ({ page }) => {
   await page.getByLabel('F1', { exact: true }).fill('A'); const spot = page.locator('[data-at="5.4"]'); await spot.click(); await page.locator('[data-at="5.6"]').click(); await expect(say(page)).toContainText('F1 = A + C'); await expect(page.getByLabel('F1', { exact: true })).toHaveValue('A + C');
   await expectCleanText(page); w.done();
 });
+
+test('junction: charge, field, barrier and current belong together', async ({ page }) => {
+  const w = watchErrors(page);
+  await page.goto('theory.html#junction');
+  const r = await page.evaluate(async () => {
+    const { junction, inside, VT, NI } = await import('/js/theory/junction.js'), bad = [], near = (a, b, e = 1e-3) => Math.abs(a - b) <= e * Math.abs(b);
+    for (const na of [1e15, 3e16, 1e18]) for (const nd of [1e15, 2e17]) for (const v of [-5, -1, 0, 0.4, 0.55]) {
+      const j = junction({ na, nd, v }), h = 1e-5, slope = (junction({ na, nd, v: v + h }).i - junction({ na, nd, v: v - h }).i) / (2 * h); let sum = 0;
+      for (let k = 0; k < 2000; k++) sum += inside(j, -j.xp + j.w * (k + 0.5) / 2000).e * j.w / 2000 / 1e4;
+      if (!near(sum, j.barrier) || !near(j.xp * na, j.xn * nd) || !near(j.v0, VT * Math.log(na * nd / NI / NI)) || (v >= 0.4 && !near(1 / slope, j.n * VT / j.i))) bad.push([na, nd, v]);
+    }
+    const at = (v) => junction({ na: 2e16, nd: 5e15, v });
+    return { bad, zero: at(0).i, wider: at(-5).w > at(0).w && at(0).w > at(0.5).w, tenfold: junction({ na: 2e17, nd: 5e15, v: 0 }).v0 - at(0).v0 };
+  });
+  expect(r.bad).toEqual([]); expect(r.zero).toBe(0); expect(r.wider).toBe(true); expect(r.tenfold).toBeCloseTo(0.0599, 3);
+  await expect(say(page)).toContainText('No bias'); await slide(page, 'Bias', -3); await expect(say(page)).toContainText('Reverse bias raises'); await slide(page, 'Bias', 0.6); await expect(say(page)).toContainText('diffusion wins');
+  for (const view of ['Field', 'Energy bands', 'Potential']) { await page.getByRole('button', { name: view, exact: true }).click(); await expect(page.locator('.th-svg:visible')).toHaveCount(2); await expectCleanText(page); }
+  await page.getByLabel('NA, acceptors in P value').fill('4e17'); await page.getByLabel('NA, acceptors in P value').press('Enter'); await expect(page.getByText('4 × 10¹⁷ cm⁻³')).toBeVisible();
+  w.done();
+});
+
+test('FET: the Q-point fits the hand formula and the gain fits the slope', async ({ page }) => {
+  const w = watchErrors(page);
+  await page.goto('theory.html#mosfet');
+  const r = await page.evaluate(async () => {
+    const { solve, device, drain } = await import('/js/theory/mosfet.js'), bad = []; let sat = 0;
+    for (const kind of ['enh', 'dep', 'jfet']) for (const bypass of [true, false]) for (const r2 of [2e5, 5e5, 1e6, 3e6]) for (const rs of [300, 1000, 3000]) for (const rd of [500, 2200, 6800]) {
+      const s = { kind, k: 2, vth: 2, idss: 8, vp: -4, bypass, vdd: 20, r1: 4e6, r2, rs, rd }, a = solve(s), d = device(s), tag = [kind, bypass, r2, rs, rd].join();
+      if (Math.abs(drain(d, a.vgs, a.vds) - a.id) > 1e-9) bad.push('current ' + tag); if (a.region !== 'sat') continue; sat++;
+      const A = d.k * rs * rs, B = 2 * d.k * (a.vg - d.vt) * rs + 1, i = (B - Math.sqrt(B * B - 4 * A * d.k * (a.vg - d.vt) ** 2)) / (2 * A); if (Math.abs(i / a.id - 1) > 1e-6) bad.push('hand ' + tag);
+      const h = 1e-4, g = -(a.at(h).id - a.at(-h).id) * rd / (2 * h); if (a.vds - a.ov > 0.01 && !(d.jfet && a.vgs > -h) && Math.abs(g / a.gain - 1) > 0.002) bad.push('gain ' + tag);
+    }
+    return { bad, sat };
+  });
+  expect(r.bad).toEqual([]); expect(r.sat).toBeGreaterThan(50);
+  await expect(say(page)).toContainText('fall 7.27 V and rise 9.40 V'); await slide(page, 'Input (peak)', 900); await expect(say(page)).toContainText('triode region');
+  await slide(page, 'RD', 4.3); await expect(say(page)).toContainText('acts as a small resistor'); await slide(page, 'R2', 5); await expect(say(page)).toContainText('Cut-off');
+  await page.getByRole('button', { name: 'JFET', exact: true }).click(); await expect(say(page)).toContainText('Saturation'); await page.getByLabel('Also the weakest part').check(); await expect(say(page)).toContainText('weakest part settles at'); await slide(page, 'R2', 7); await expect(say(page)).toContainText('gate junction conducts');
+  await expectCleanText(page); w.done();
+});

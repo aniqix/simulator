@@ -171,6 +171,8 @@
 .th-legend .k-flow { height: 0; border-top: 4px dotted var(--a); border-radius: 0; background: none; }
 .th-legend .k-on { width: 12px; height: 12px; border: 2px solid var(--primary); border-radius: 50%; background: var(--secondary-container); }
 .th-legend .k-point { width: 10px; height: 10px; background: var(--on-surface); }
+.th-legend :is(.k-hole, .k-electron) { width: 8px; height: 8px; border: 2px solid var(--a); border-radius: 50%; background: none; box-sizing: content-box; }
+.th-legend .k-electron { border-color: var(--b); background: var(--b); }
 .th-legend .k-shade { height: 12px; background: var(--surface-highest); }
 .th-legend .wide { height: 8px; opacity: .35; }
 .th-box { position: relative; min-height: 200px; }
@@ -256,6 +258,13 @@
 .th-panel { fill: none; stroke: var(--outline-variant); opacity: .7; }
 .th-drop { stroke: var(--outline); stroke-width: 1; }
 .th-arrow { fill: none; stroke: var(--outline); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.th-arrow.strong { stroke: var(--on-surface); stroke-width: 2; }
+.th-hole { fill: var(--surface-low); stroke: var(--a); stroke-width: 2; }
+.th-electron { fill: var(--b); stroke: var(--b); stroke-width: 2; }
+.th-fermi { fill: none; stroke: var(--on-surface); stroke-width: 1.5; stroke-dasharray: 6 5; }
+:is(.th-curve, .th-ink).dash { stroke-dasharray: 5 5; }
+.th-pair { display: flex; flex-wrap: wrap; gap: 8px; align-items: start; }
+.th-pane { position: relative; }
 .th-hair { stroke: var(--on-surface); stroke-width: 1; opacity: .4; pointer-events: none; }
 .th-dot { stroke: var(--surface-low); stroke-width: 2; fill: var(--on-surface); }
 .th-dot.a { fill: var(--a); }

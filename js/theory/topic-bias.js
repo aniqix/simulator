@@ -52,7 +52,7 @@ export function mount(host) {
     const W = ui.box.clientWidth, a = solve(s); if (!W) return;
     const small = W < 520, ph = small ? 176 : 288, wh = small ? 80 : 112, top = 28, under = 44, mA = 1e3;
     const ticks = niceTicks(0, s.vcc / a.rdc * mA * 1.12, 5), ymax = Math.max(ticks.at(-1), s.vcc / a.rdc * mA * 1.12), xmax = s.vcc * 1.04;
-    const p = plot(W, top + ph + under + wh + 20, { x: [0, xmax], y: [0, ymax], yTicks: ticks, m: { t: top, r: 56, b: under + wh + 20 }, xLabel: 'VCE (V)', yLabel: 'IC (mA)', label: `Output curves with load lines. Q is at ${V(a.vce)} and ${fmtSI(a.ic, 'A')}.` });
+    const p = plot(W, top + ph + under + wh + 20, { x: [0, xmax], y: [0, ymax], yTicks: ticks, m: { t: top, r: 56, b: under + wh + 20 }, yLabel: 'IC (mA)', label: `Output curves with load lines. Q is at ${V(a.vce)} and ${fmtSI(a.ic, 'A')}.` });
     const { X, Y } = p, y0 = top + ph + under, yt = (f) => y0 + f * wh;
     // the family of curves, one per base current
     for (const ib of niceTicks(0, ymax / s.beta * 1e3, 5).slice(1)) {
@@ -85,6 +85,7 @@ export function mount(host) {
       move(0.6);
       p.hover((x) => [`VCE ${V(x)}`, `DC line ${fmtSI(Math.max(0, (s.vcc - x) / a.rdc), 'A')}`, `AC line ${fmtSI(Math.max(0, i(x) / mA), 'A')}`]);
     } else p.hover((x) => [`VCE ${V(x)}`, `DC line ${fmtSI(Math.max(0, (s.vcc - x) / a.rdc), 'A')}`]);
+    p.text((X(0) + X(xmax)) / 2, Y(0) + 33, 'VCE (V)', 'th-t', 'middle');
     p.add('circle', { cx: qx, cy: qy, r: 6, class: 'th-dot q' }); p.text(qx + 10, qy - 10, 'Q', 'th-t strong');
     ui.box.replaceChildren(p.root);
     ui.say.textContent = verdict(a); table.replaceChildren(worked(tableRows(a))); diagram.replaceChildren(renderSchematic(circuitOf(s).els));

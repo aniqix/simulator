@@ -2,9 +2,10 @@
 import { el, svg, fmtSI } from '../shared/site.js';
 import { icon } from '../shared/icons.js';
 import { niceTicks } from '../analog/plot.js';
+import { body } from '../analog/schematic.js';
 
 let ids = 0;
-export const V = (v, d = 2) => v.toFixed(d) + ' V', ohm = (v) => fmtSI(v, 'Ω');
+export const V = (v, d = 2) => (+v.toFixed(d) + 0).toFixed(d).replace('-', '−') + ' V', ohm = (v) => fmtSI(v, 'Ω');
 const minus = (v) => String(v).replace('-', '−');
 
 /** One choice out of a few. options: [[value, text]] */
@@ -98,3 +99,19 @@ export function player(box, frame) {
 
 /** A button that opens a circuit on the Schematic page. */
 export const openSchematic = (get) => el('button', { class: 'btn btn--tonal', type: 'button', onclick: () => { location.href = 'sandbox.html#c=' + btoa(JSON.stringify(get()).replace(/[^\0-\x7f]/g, (c) => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0'))).replace(/=+$/, ''); } }, 'Open in Schematic');
+
+/** A drawing 500 wide with a few helpers. Wires and resistors look as in Schematic. */
+export function board(H, label) {
+  const root = svg('svg', { viewBox: `0 0 500 ${H}`, class: 'schem th-ckt', role: 'img', 'aria-label': label }), under = svg('g'), top = svg('g'); root.append(under, top);
+  const add = (tag, a, into = top) => { const n = svg(tag, a); into.append(n); return n; }, text = (x, y, str, cls = 'th-t', anchor = 'start') => { add('text', { x, y, class: cls, 'text-anchor': anchor }).textContent = str; };
+  return {
+    root, add, text, wire: (...p) => add('path', { d: 'M' + p.map(q => q.join(',')).join(' L'), class: 'sc-w' }), dot: (x, y) => add('circle', { cx: x, cy: y, r: 3, class: 'sc-dot' }),
+    part(type, x, y1, y2) { const g = body(type, y2 - y1, {}); g.setAttribute('transform', `translate(${x},${y1}) rotate(90)`); top.append(g); },
+    /** The same, lying from x1 to x2. */
+    flat(type, y, x1, x2) { const g = body(type, x2 - x1, {}); g.setAttribute('transform', `translate(${x1},${y})`); top.append(g); },
+    flow: (...p) => add('path', { d: 'M' + p.map(q => q.join(',')).join(' L'), class: 'th-flow' }, under),
+    ground: (x, y) => add('path', { d: `M${x - 12},${y} h24 M${x - 7},${y + 5} h14 M${x - 3},${y + 10} h6`, class: 'sc-s' }),
+    /** base at (x, y), collector at (x + 24, y - 22), emitter at (x + 24, y + 22) */
+    npn(x, y, name, on) { add('circle', { cx: x + 10, cy: y, r: 27, class: 'th-node' + (on ? ' now' : '') }, under); add('path', { d: `M${x},${y - 16} V${y + 16}`, class: 'sc-s thick' }); add('path', { d: `M${x},${y - 7} L${x + 24},${y - 22} M${x},${y + 7} L${x + 24},${y + 22} m-10,-1 l9,0.5 l-4,-8`, class: 'sc-s' }); text(x + 42, y + 5, name, 'th-t strong'); },
+  };
+}

@@ -1,24 +1,9 @@
 // TTL and CMOS: the transistors inside a gate, and how many gates one output can drive.
-import { el, svg, fmtSI, slider } from '../shared/site.js';
-import { body } from '../analog/schematic.js';
-import { seg, legend, worked, sheet, layout, autosize, plot, player, V } from './kit.js';
+import { el, fmtSI, slider } from '../shared/site.js';
+import { seg, legend, worked, sheet, layout, autosize, plot, player, board, V } from './kit.js';
 import { ttlNand, cmos, FAMILIES, interfacing } from './logic.js';
 
 const s = { a: 1, b: 1, loads: 1, gate: 'NAND', driver: '74LS', load: '74LS', n: 10 };
-
-/** A drawing 500 wide with a few helpers. Wires and resistors look as in Schematic. */
-function board(H, label) {
-  const root = svg('svg', { viewBox: `0 0 500 ${H}`, class: 'schem th-ckt', role: 'img', 'aria-label': label }), under = svg('g'), top = svg('g'); root.append(under, top);
-  const add = (tag, a, into = top) => { const n = svg(tag, a); into.append(n); return n; }, text = (x, y, str, cls = 'th-t', anchor = 'start') => { add('text', { x, y, class: cls, 'text-anchor': anchor }).textContent = str; };
-  return {
-    root, add, text, wire: (...p) => add('path', { d: 'M' + p.map(q => q.join(',')).join(' L'), class: 'sc-w' }), dot: (x, y) => add('circle', { cx: x, cy: y, r: 3, class: 'sc-dot' }),
-    part(type, x, y1, y2) { const g = body(type, y2 - y1, {}); g.setAttribute('transform', `translate(${x},${y1}) rotate(90)`); top.append(g); },
-    flow: (...p) => add('path', { d: 'M' + p.map(q => q.join(',')).join(' L'), class: 'th-flow' }, under),
-    ground: (x, y) => add('path', { d: `M${x - 12},${y} h24 M${x - 7},${y + 5} h14 M${x - 3},${y + 10} h6`, class: 'sc-s' }),
-    /** base at (x, y), collector at (x + 24, y - 22), emitter at (x + 24, y + 22) */
-    npn(x, y, name, on) { add('circle', { cx: x + 10, cy: y, r: 27, class: 'th-node' + (on ? ' now' : '') }, under); add('path', { d: `M${x},${y - 16} V${y + 16}`, class: 'sc-s thick' }); add('path', { d: `M${x},${y - 7} L${x + 24},${y - 22} M${x},${y + 7} L${x + 24},${y + 22} m-10,-1 l9,0.5 l-4,-8`, class: 'sc-s' }); text(x + 42, y + 5, name, 'th-t strong'); },
-  };
-}
 
 function drawTtl(box) {
   const r = ttlNand(s.a, s.b, s.loads), { v, on, high } = r, g = board(368, 'Circuit inside a TTL NAND gate'), y2 = 156;
@@ -80,7 +65,7 @@ function drawLevels(box) {
   p.text(p.X(1.9), p.H - 12, small ? `${s.driver} output` : `${s.driver} output, worst case`, 'th-t strong', 'middle'); p.text(p.X(8.1), p.H - 12, small ? `${s.load} input` : `${s.load} input needs`, 'th-t strong', 'middle');
   for (const [a, b, m, n] of [[d.voh, l.vih, nmh, 'VNH'], [l.vil, d.vol, nml, 'VNL']]) {
     p.add('path', { d: `M${p.X(3.4)},${p.Y(n === 'VNH' ? a : b)} H${p.X(5)} M${p.X(6.6)},${p.Y(n === 'VNH' ? b : a)} H${p.X(5)}`, class: 'th-drop' }); p.add('line', { x1: p.X(5), x2: p.X(5), y1: p.Y(a), y2: p.Y(b), class: m < 0 ? 'th-bad' : 'th-b' });
-    p.text(p.X(5) + (small ? 0 : 8), (p.Y(a) + p.Y(b)) / 2 + (small ? (n === 'VNH' ? -Math.abs(p.Y(a) - p.Y(b)) / 2 - 6 : Math.abs(p.Y(a) - p.Y(b)) / 2 + 14) : 4), `${n} ${V(m, 1).replace('-', '−')}`, 'th-t' + (m < 0 ? ' bad' : ' strong'), small ? 'middle' : 'start');
+    p.text(p.X(5) + (small ? 0 : 8), (p.Y(a) + p.Y(b)) / 2 + (small ? (n === 'VNH' ? -Math.abs(p.Y(a) - p.Y(b)) / 2 - 6 : Math.abs(p.Y(a) - p.Y(b)) / 2 + 14) : 4), `${n} ${V(m, 1)}`, 'th-t' + (m < 0 ? ' bad' : ' strong'), small ? 'middle' : 'start');
   }
   const use = [['Output HIGH, sources', s.n * l.iih, d.ioh], ['Output LOW, sinks', s.n * l.iil, d.iol]], cap = Math.max(1.25, ...use.map(u => Math.min(2, u[1] / u[2] * 1.05))), q = plot(W, 148, { x: [0, cap * 100], y: [0, 2], m: { t: 24, l: 8, b: 36, r: 16 }, yTicks: [], xLabel: 'Share of what the output may carry (%)', label: 'Current used compared with the limit' });
   use.forEach(([str, i, max], k) => { const y = q.m.t + 44 * k; q.add('rect', { x: q.X(0), y: y + 20, width: Math.max(2, q.X(i / max * 100) - q.X(0)), height: 14, rx: 4, class: i > max * 1.0001 ? 'th-over' : 'th-fill' }, q.g); q.text(q.X(0) + 2, y + 13, `${str} ${fmtSI(i, 'A')} of ${fmtSI(max, 'A')}`, 'th-t'); });
@@ -89,7 +74,7 @@ function drawLevels(box) {
   return {
     say: weak ? `A ${s.driver} output may be only ${V(d.voh, 1)} when HIGH, but a ${s.load} input needs ${V(l.vih, 1)}. The two do not work together without a pull-up resistor to 5 V or a 74HCT gate in between.` : s.n > fanout ? `${s.n} gates are too many. One ${s.driver} output can drive ${fanout} ${s.load} inputs, because of the current it ${high < low ? 'sources when HIGH' : 'sinks when LOW'}.` : `One ${s.driver} output can drive up to ${fanout} ${s.load} inputs, so ${s.n} is fine. Noise smaller than ${V(Math.min(nmh, nml), 1)} does no harm.`,
     legend: [['k-hi', 'HIGH'], ['k-lo', 'LOW'], ['k-b', 'Noise margin']], title: 'Data-sheet values at 5 V', table: sheet(['Family', 'V<sub>OH</sub>', 'V<sub>OL</sub>', 'V<sub>IH</sub>', 'V<sub>IL</sub>', 'I<sub>OH</sub>', 'I<sub>OL</sub>', 'I<sub>IH</sub>', 'I<sub>IL</sub>'], Object.entries(FAMILIES).map(([n, f]) => [n, f.voh, f.vol, f.vih, f.vil, ...[f.ioh, f.iol, f.iih, f.iil].map(i => fmtSI(i, 'A'))])), row: Object.keys(FAMILIES).indexOf(s.driver),
-    rows: [['V<sub>NH</sub>', 'V<sub>OH(min)</sub> − V<sub>IH(min)</sub>', V(nmh, 1).replace('-', '−')], ['V<sub>NL</sub>', 'V<sub>IL(max)</sub> − V<sub>OL(max)</sub>', V(nml, 1)], ['Fan-out HIGH', 'I<sub>OH</sub> / I<sub>IH</sub>', String(high)], ['Fan-out LOW', 'I<sub>OL</sub> / I<sub>IL</sub>', String(low)], ['Fan-out', 'the smaller one', String(fanout)]],
+    rows: [['V<sub>NH</sub>', 'V<sub>OH(min)</sub> − V<sub>IH(min)</sub>', V(nmh, 1)], ['V<sub>NL</sub>', 'V<sub>IL(max)</sub> − V<sub>OL(max)</sub>', V(nml, 1)], ['Fan-out HIGH', 'I<sub>OH</sub> / I<sub>IH</sub>', String(high)], ['Fan-out LOW', 'I<sub>OL</sub> / I<sub>IL</sub>', String(low)], ['Fan-out', 'the smaller one', String(fanout)]],
     hint: s.load.startsWith('74HC') ? 'CMOS inputs take almost no steady current. In practice their capacitance sets the limit: each input makes the edges a little slower.' : 'Worst-case values, so real parts do better.',
   };
 }
