@@ -2,11 +2,11 @@
 import { el, fmtSI, slider } from '../shared/site.js';
 import { renderSchematic } from '../analog/schematic.js';
 import { niceTicks } from '../analog/plot.js';
-import { seg, check, legend, worked, layout, autosize, plot, player, openSchematic } from './kit.js';
+import { seg, check, legend, worked, layout, autosize, plot, player, openSchematic, V, ohm } from './kit.js';
 import { solve, circuitOf, VSAT } from './bias.js';
 
 const s = { bias: 'divider', vcc: 12, rc: 4700, rl: 10000, re: 1000, r1: 47000, r2: 10000, rb: 910000, beta: 100, vin: 0.01, bypass: true };
-const V = (v, d = 2) => v.toFixed(d) + ' V', ohm = (v) => fmtSI(v, 'Ω'), num = (v) => (Math.abs(v) >= 100 ? v.toFixed(0) : v.toPrecision(3));
+const num = (v) => (Math.abs(v) >= 100 ? v.toFixed(0) : v.toPrecision(3));
 
 function tableRows(a) {
   const out = s.bias === 'feedback' ? 'R<sub>C</sub> ‖ R<sub>L</sub> ‖ R<sub>B</sub>' : 'R<sub>C</sub> ‖ R<sub>L</sub>';

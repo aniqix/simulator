@@ -1,9 +1,11 @@
 // Shared pieces for the theory pictures: a plot, a legend, a clock, a table of worked numbers.
-import { el, svg } from '../shared/site.js';
+import { el, svg, fmtSI } from '../shared/site.js';
 import { icon } from '../shared/icons.js';
 import { niceTicks } from '../analog/plot.js';
 
 let ids = 0;
+export const V = (v, d = 2) => v.toFixed(d) + ' V', ohm = (v) => fmtSI(v, 'Ω');
+const minus = (v) => String(v).replace('-', '−');
 
 /** One choice out of a few. options: [[value, text]] */
 export function seg(options, value, onPick, label) {
@@ -38,7 +40,7 @@ export function autosize(box, draw) {
 }
 
 /** Axes, a hairline grid and a clipped layer to draw in. */
-export function plot(W, H, { x: [x0, x1], y: [y0, y1], xLabel = '', yLabel = '', m, xTicks, yTicks, xFmt = String, yFmt = String, label }) {
+export function plot(W, H, { x: [x0, x1], y: [y0, y1], xLabel = '', yLabel = '', m, xTicks, yTicks, xFmt = minus, yFmt = minus, label }) {
   m = { l: 44, r: 16, t: 24, b: 40, ...m };
   const root = svg('svg', { viewBox: `0 0 ${W} ${H}`, width: W, height: H, class: 'th-svg', role: 'img', 'aria-label': label }), id = 'th' + ids++;
   const X = (v) => m.l + (v - x0) / (x1 - x0) * (W - m.l - m.r), Y = (v) => H - m.b - (v - y0) / (y1 - y0) * (H - m.t - m.b);
@@ -58,7 +60,7 @@ export function plot(W, H, { x: [x0, x1], y: [y0, y1], xLabel = '', yLabel = '',
       hair.setAttribute('visibility', lines ? 'visible' : 'hidden'); tip.hidden = !lines; if (!lines) return;
       if (!tip.isConnected) root.after(tip);
       hair.setAttribute('x1', px); hair.setAttribute('x2', px);
-      tip.replaceChildren(...lines.map(l => el('div', {}, l))); tip.style.left = (px > W / 2 ? px - 12 - tip.offsetWidth : px + 12) + 'px'; tip.style.top = m.t + 8 + 'px';
+      tip.replaceChildren(...lines.map(l => el('div', {}, l))); tip.style.left = (px > W / 2 ? px - 12 - tip.offsetWidth : px + 12) + 'px'; tip.style.top = r.top - root.parentNode.getBoundingClientRect().top + m.t + 8 + 'px';
     });
     root.addEventListener('pointerleave', () => { hair.setAttribute('visibility', 'hidden'); tip.hidden = true; });
   };

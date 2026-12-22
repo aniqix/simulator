@@ -163,10 +163,13 @@
 .th-legend i { width: 20px; height: 2px; border-radius: 4px; background: var(--k, var(--outline)); }
 .th-legend .k-a { --k: var(--a); }
 .th-legend .k-b { --k: var(--b); }
+.th-legend .k-ink { --k: var(--on-surface); }
+.th-legend .k-shade { height: 12px; background: var(--surface-highest); }
 .th-legend .wide { height: 8px; opacity: .35; }
 .th-box { position: relative; min-height: 200px; }
 .th-svg { display: block; overflow: visible; touch-action: pan-y; }
 .th-side { grid-row: span 2; }
+.th-pick { margin-bottom: 16px; }
 .th-side .sw-tog { margin: 0 0 16px; }
 .th-say { margin: 0; font-size: 16px; line-height: 24px; }
 .th-more { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 24px 40px; align-items: start; padding: 16px 0 40px; }
@@ -183,8 +186,11 @@
 .th-t { font-size: 13px; paint-order: stroke; stroke: var(--surface-low); stroke-width: 4px; stroke-linejoin: round; }
 .th-t.strong { fill: var(--on-surface); font-weight: 500; }
 .th-t.bad { fill: var(--error); }
-.th-curve, .th-a, .th-b, .th-bad { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.th-shade { fill: var(--surface-highest); }
+.th-link { fill: none; }
+.th-ink, .th-curve, .th-a, .th-b, .th-bad { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
 .th-curve { stroke: var(--outline); stroke-width: 1.5; opacity: .7; }
+.th-ink { stroke: var(--on-surface); }
 .th-a { stroke: var(--a); }
 .th-b { stroke: var(--b); }
 .th-a.wide, .th-b.wide { stroke-width: 10; opacity: .3; }
@@ -211,5 +217,6 @@
   .th-page { width: calc(100% - 32px); }
   /* the picture stays in view while a slider under it moves */
   .th-fig { position: sticky; top: calc(var(--bar-h) + 4px); z-index: 4; margin: 0 -8px; padding: 4px 12px 12px; }
+  .th-table th { white-space: normal; }
   .th-legend { font-size: 12px; line-height: 16px; gap: 4px 12px; }
 }

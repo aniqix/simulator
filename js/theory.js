@@ -2,6 +2,7 @@ import { mountChrome, mountFooter, $, el } from './shared/site.js';
 
 const TOPICS = [
   { id: 'bias', group: 'Analog', title: 'Transistor bias', lead: 'Where a transistor settles, how far its output can swing, and what a different β does to it.' },
+  { id: 'diode', group: 'Analog', title: 'Diode circuits', lead: 'How diodes cut a waveform, shift it, and turn AC into DC with some ripple left.' },
 ];
 
 mountChrome('theory');
