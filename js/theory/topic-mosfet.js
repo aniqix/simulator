@@ -20,11 +20,10 @@ function rows(a) {
 }
 
 function circuit() {
-  const g = board(344, `${kindOf[s.kind]} with voltage-divider bias`), F = 280, y = 176, enh = s.kind === 'enh', jf = s.kind === 'jfet';
+  const g = board(344, `${kindOf[s.kind]} with voltage-divider bias`), F = 280, y = 176, jf = s.kind === 'jfet';
   g.wire([170, 28], [F, 28]); g.dot(F, 28); g.text(F + 10, 24, `VDD ${V(s.vdd, 1)}`, 'th-t strong'); g.part('R', 170, 28, 148); g.wire([170, 148], [170, 204]); g.part('R', 170, 204, 316); g.dot(170, y);
   g.part('R', F, 28, 128); g.wire([F, 128], [F, 142]); g.wire([F, 210], [F, 224]); g.part('R', F, 224, 316); g.wire([170, 316], [F, 316]); g.ground(F, 316); g.wire([170, y], [F - (jf ? 9 : 18), y]);
-  g.add('path', { d: `M${F},${y - 34} V${y - 13} H${F - 9} M${F},${y + 34} V${y + 13} H${F - 9}${jf ? '' : ` M${F - 18},${y - 16} V${y + 16} M${F - 9},${y} H${F} V${y + 14}`}`, class: 'sc-s' });
-  g.add('path', { d: enh ? `M${F - 9},${y - 18} v10 M${F - 9},${y - 5} v10 M${F - 9},${y + 8} v10` : `M${F - 9},${y - 18} V${y + 18}`, class: 'sc-s thick' }); g.add('path', { d: jf ? `M${F - 11},${y} l-9,-5 v10 Z` : `M${F - 7},${y} l7,-4 v8 Z`, class: 'sc-s fill' });
+  g.fet(F, y, s.kind);
   g.flat('C', y, 100, 170); g.wire([72, y], [100, y]); g.text(66, y + 5, 'vi', 'th-t strong', 'end'); g.dot(F, 134); g.wire([F, 134], [330, 134]); g.flat('C', 134, 330, 400); g.text(408, 139, 'vo', 'th-t strong');
   if (s.bypass) { g.dot(F, 217); g.wire([F, 217], [404, 217], [404, 224]); g.part('C', 404, 224, 316); g.wire([F, 316], [404, 316]); g.dot(F, 316); }
   for (const [x, ty, str, anchor] of [[156, 92, `R1 ${ohm(s.r1)}`, 'end'], [156, 264, `R2 ${ohm(s.r2)}`, 'end'], [F + 14, 82, `RD ${ohm(s.rd)}`, 'start'], [F + 14, 274, `RS ${ohm(s.rs)}`, 'start']]) g.text(x, ty, str, 'th-t', anchor);

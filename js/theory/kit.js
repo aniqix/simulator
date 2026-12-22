@@ -111,6 +111,11 @@ export function board(H, label) {
     flat(type, y, x1, x2) { const g = body(type, x2 - x1, {}); g.setAttribute('transform', `translate(${x1},${y})`); top.append(g); },
     flow: (...p) => add('path', { d: 'M' + p.map(q => q.join(',')).join(' L'), class: 'th-flow' }, under),
     ground: (x, y) => add('path', { d: `M${x - 12},${y} h24 M${x - 7},${y + 5} h14 M${x - 3},${y + 10} h6`, class: 'sc-s' }),
+    /** channel at x, drain at y - 34, source at y + 34, gate lead ends at x - 18 (JFET x - 9). kind: enh, dep or jfet */
+    fet(x, y, kind) {
+      const jf = kind === 'jfet'; add('path', { d: `M${x},${y - 34} V${y - 13} H${x - 9} M${x},${y + 34} V${y + 13} H${x - 9}${jf ? '' : ` M${x - 18},${y - 16} V${y + 16} M${x - 9},${y} H${x} V${y + 14}`}`, class: 'sc-s' });
+      add('path', { d: kind === 'enh' ? `M${x - 9},${y - 18} v10 M${x - 9},${y - 5} v10 M${x - 9},${y + 8} v10` : `M${x - 9},${y - 18} V${y + 18}`, class: 'sc-s thick' }); add('path', { d: jf ? `M${x - 11},${y} l-9,-5 v10 Z` : `M${x - 7},${y} l7,-4 v8 Z`, class: 'sc-s fill' });
+    },
     /** base at (x, y), collector at (x + 24, y - 22), emitter at (x + 24, y + 22) */
     npn(x, y, name, on) { add('circle', { cx: x + 10, cy: y, r: 27, class: 'th-node' + (on ? ' now' : '') }, under); add('path', { d: `M${x},${y - 16} V${y + 16}`, class: 'sc-s thick' }); add('path', { d: `M${x},${y - 7} L${x + 24},${y - 22} M${x},${y + 7} L${x + 24},${y + 22} m-10,-1 l9,0.5 l-4,-8`, class: 'sc-s' }); text(x + 42, y + 5, name, 'th-t strong'); },
   };

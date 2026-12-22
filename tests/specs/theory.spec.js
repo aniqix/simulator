@@ -256,3 +256,31 @@ test('zener: the page follows the load and the supply', async ({ page }) => {
   for (const by of ['Load current', 'Supply', 'Load R']) { await page.getByRole('button', { name: by, exact: true }).click(); await expect(page.locator('.th-svg:visible')).toHaveCount(2); await expectCleanText(page); }
   await slide(page, 'Supply VI', 0); await expect(say(page)).toContainText('The supply must be at least'); await expectCleanText(page); w.done();
 });
+
+test('response: poles, exact curve and the simulator agree', async ({ page }) => {
+  await page.goto('theory.html');
+  const r = await page.evaluate(async () => {
+    const { stage, analyse, outputFirst } = await import('/js/theory/response.js'), { Circuit, TYPES, G, acSweep } = await import('/js/analog/engine.js'), bad = [], far = [];
+    for (const rl of [100, 1000, 1e4]) for (const rs of [50, 500, 5000]) for (const cmu of [1e-15, 2e-14, 1e-12]) for (const ccs of [1e-15, 1e-12]) {
+      const q = stage('ce', { ic: 1e-3, beta: 100, rs, rl, cpi: 1e-13, cmu, ccs }), a = analyse(q), o = outputFirst(q), yes = o === 'always' || (o.above ? rl > o.above : o.below ? rl < o.below : false); if (yes !== a.pout < a.pin || a.p1 > Math.min(a.pin, a.pout) * 1.0001 || (a.f3 && Math.abs(a.mag(a.f3) / a.a0 - Math.SQRT1_2) > 1e-6)) bad.push([rl, rs, cmu, ccs].join());
+    }
+    const P = (y) => [0, y * G], two = (type, a, b, o) => ({ type, p: [P(a), P(b)], ...o }); // ground 0, supply 1, source 2, gate 3, drain 4
+    for (const t of [{ kind: 'load', gm: 2e-3, rd: 5000, cl: 1e-12 }, { kind: 'miller', gm: 4e-3, rd: 3000, rs: 1000, cf: 5e-13 }]) {
+      const vov = 0.2, k = t.gm / 0.4, id = k * vov * vov, c = new Circuit();
+      c.els = [{ type: 'GND', p: [P(0)] }, two('V', 0, 1, { value: id * t.rd + 4 }), two('AC', 0, 2, { amp: 1e-3, freq: 1e6, offset: 1 + vov, wave: 'sine' }), two('R', 2, 3, { value: t.rs || 1e-3 }), two('R', 1, 4, { value: t.rd }), { type: 'NMOS', k, vt: 1, p: [P(3)], terms: [P(3), P(4), P(0)] }, ...(t.cl ? [two('C', 4, 0, { value: t.cl })] : []), ...(t.cf ? [two('C', 3, 4, { value: t.cf })] : [])].map(e => ({ ...structuredClone(TYPES[e.type]?.def || {}), ...e }));
+      c.dt = 1e-9; c.dcOperatingPoint(); const ro = 1 / (0.01 * id), a = analyse(stage(t.kind, { ...t, gm: t.gm * (1 + 0.01 * c.voltageAt(P(4))), rd: t.rd * ro / (t.rd + ro) })), fs = [0.01, 1, 10, 300].map(x => x * a.p1); // the simulator's FET has λ = 0.01
+      acSweep(c, c.els.find(e => e.type === 'AC'), fs, [P(4)]).forEach((q, i) => far.push(Math.abs(Math.hypot(...q.v[0]) / a.mag(fs[i]) - 1)));
+    }
+    const m = analyse(stage('miller', { gm: 1e-3, rd: 1e4, rs: 1000, cf: 1e-12 })); return { bad, far: Math.max(...far), m: [m.cIn * 1e12, m.cOut * 1e12, m.pin / 1e6, m.pout / 1e6, m.p1 / 1e6] };
+  });
+  expect(r.bad).toEqual([]); expect(r.far).toBeLessThan(0.001); [11, 1.1, 14.4686, 14.4686, 7.5788].forEach((v, i) => expect(r.m[i]).toBeCloseTo(v, 3));
+});
+
+test('response: the page follows the capacitors', async ({ page }) => {
+  const w = watchErrors(page);
+  await at(page, 'response'); await expect(say(page)).toContainText('up to the pole at 31.8 MHz'); await slide(page, 'CL', -11); await expect(say(page)).toContainText('pole at 3.18 MHz');
+  const box = page.getByLabel('CL value'); await expect(box).toHaveValue('10p'); await box.fill('80f'); await box.press('Enter'); await expect(say(page)).toContainText('pole at 398 MHz');
+  await page.getByRole('button', { name: 'Miller effect' }).click(); await expect(say(page)).toContainText('loads the input like 1.1 pF'); await page.getByRole('button', { name: 'After Miller' }).click(); await expect(page.locator('.th-diagram:visible')).toContainText('110 fF');
+  await slide(page, 'gm', -4); await slide(page, 'RD', 2); await slide(page, 'RS', 1); await expect(say(page)).toContainText('never falls by 3 dB'); await expectCleanText(page);
+  await page.getByRole('button', { name: 'CE stage' }).click(); await expect(say(page)).toContainText('the base node limits'); await slide(page, 'RS', 1); await expect(say(page)).toContainText('the collector node limits'); await expectCleanText(page); w.done();
+});

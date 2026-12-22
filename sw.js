@@ -1,6 +1,6 @@
 // Offline support. Every page and script is stored on the first visit, so the app keeps
 // working with no internet. When online, the newest version always loads first.
-const VERSION = 'bn-30';
+const VERSION = 'bn-31';
 const FILES = [
   "./",
   "about.html",
@@ -76,6 +76,7 @@ const FILES = [
   "js/theory/logic.js",
   "js/theory/mosfet.js",
   "js/theory/pla.js",
+  "js/theory/response.js",
   "js/theory/convert.js",
   "js/theory/diode.js",
   "js/theory/topic-bias.js",
@@ -87,6 +88,7 @@ const FILES = [
   "js/theory/topic-logic.js",
   "js/theory/topic-mosfet.js",
   "js/theory/topic-pla.js",
+  "js/theory/topic-response.js",
   "js/theory/topic-timing.js",
   "js/toolkit.js",
   "kmap.html",

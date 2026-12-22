@@ -121,6 +121,7 @@ export function svg(tag, attrs = {}) {
 // Parse engineering values: 4.7k, 10u, 2M2, 100n, 1meg, 0.5m
 export function parseSI(str) {
   if (typeof str === 'number') return str;
+  const femto = String(str).trim().match(/^([\d.]+(?:e[-+]?\d+)?)\s*fF?$/); if (femto) return +femto[1] * 1e-15;
   const s = String(str).trim().replace(/Ω|ohm|F|H|V|A|Hz|s$/gi, '').trim();
   const m = s.match(/^([-+]?\d*\.?\d+(?:e[-+]?\d+)?)\s*(meg|[pnuµmkKMG])?(\d*)$/);
   if (!m) return NaN;
@@ -144,7 +145,8 @@ export function fmtSI(v, unit = '', digits = 3) {
 // A slider with its value beside it and a box to type an exact one.
 export function slider(label, value, min, max, step, fmt, onInput, log) {
   const out = el('output', { class: 'ins-val' }, fmt(value));
-  const str = (v) => (v > 1e7 ? v.toExponential().replace('+', '') : String(v)), toPos = (v) => (log ? Math.log10(v) : v), fromPos = (p) => (log ? 10 ** p : p);
+  const tiny = (v) => { const [f, u] = v >= 1e-9 ? [1e-9, 'n'] : v >= 1e-12 ? [1e-12, 'p'] : [1e-15, 'f']; return +(v / f).toPrecision(4) + u; };
+  const str = (v) => (v > 1e7 ? v.toExponential().replace('+', '') : v > 0 && v < 1e-6 ? tiny(v) : String(v)), toPos = (v) => (log ? Math.log10(v) : v), fromPos = (p) => (log ? 10 ** p : p);
   const r = el('input', { type: 'range', min: toPos(min), max: toPos(max), step: log ? 0.01 : step, value: toPos(value), 'aria-label': label });
   const box = el('input', { class: 'input mono ins-box', value: str(+value.toPrecision(4)), 'aria-label': label + ' value' });
   r.addEventListener('input', () => { let v = fromPos(+r.value); if (!log) v = Math.round(v / step) * step; v = +v.toPrecision(4); out.textContent = fmt(v); box.value = str(v); onInput(v); });

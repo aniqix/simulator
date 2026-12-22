@@ -96,11 +96,12 @@ function drawZener(box) {
     il: { end: s.vi / s.r * 1.02 || 0.01, good: lim.ilMax > 0 ? [lim.ilMin, lim.ilMax] : [Infinity, Infinity], here: z.il, state: (x) => regulate(s, { gl: 0, il: x }), label: 'Load current (mA)', unit: 1e-3 },
     vi: { end: Math.max(Math.min(60, lim.viMax * 1.2), s.vi * 1.1, 5), good: [lim.viMin, lim.viMax], here: s.vi, state: (x) => regulate(s, { vi: x }), label: 'Supply voltage (V)', unit: 1 },
   }[s.by];
-  const pts = Array.from({ length: 301 }, (_, k) => end * k / 300).concat(good.filter(x => x < end)).sort((a, b) => a - b).map(x => [x / unit, state(x)]), top = Math.max(s.vz * 1.35, z.vo * 1.15), iTop = Math.max(s.izm * 1.3, z.iz * 1.15, z.il * 1.15) * 1e3, m = { t: 28 };
+  const pts = Array.from({ length: 301 }, (_, k) => end * k / 300).concat(good.filter(x => x < end)).sort((a, b) => a - b).map(x => [x / unit, state(x)]), top = Math.max(s.vz * 1.35, z.vo * 1.15), iTop = Math.max(s.izm * 1.3, s.izk * 1.3, z.iz * 1.15, z.il * 1.15) * 1e3, m = { t: 28 };
   const p = plot(W, small ? 176 : 248, { x: [0, end / unit], y: [0, top], m: { ...m, b: 24 }, yLabel: 'Output (V)', label: `Output voltage of the regulator, ${V(z.vo)} now` }), q = plot(W, small ? 176 : 232, { x: [0, end / unit], y: [0, iTop], m, xLabel: label, yLabel: 'Current (mA)', label: `Zener and load current, ${mA(z.iz)} and ${mA(z.il)} now` });
   const from = good[0] / unit, to = Math.min(good[1], end) / unit; if (from < to) for (const f of [p, q]) f.add('rect', { x: f.X(from), width: f.X(to) - f.X(from), y: f.m.t, height: f.H - f.m.t - f.m.b, class: 'th-shade' }, f.g);
   p.line(pts.map(([x, v]) => [x, v.open]), 'th-curve dash'); p.line(pts.map(([x, v]) => [x, v.vo]), 'th-b');
-  for (const [i, name, dy] of [[s.izm, 'IZM', 17], [s.izk, 'IZK', -6]]) if (i) { q.line([[0, i * 1e3], [end / unit, i * 1e3]], 'th-fermi'); q.text(W - q.m.r - 4, q.Y(i * 1e3) + dy, name, 'th-t', 'end'); }
+  const yM = q.Y(s.izm * 1e3), yK = q.Y(s.izk * 1e3), under = yM + 24 < q.H - q.m.b, near = Math.abs(yK - yM) < 40;
+  for (const [i, name, x, y] of [[s.izm, 'IZM', 4, yM + (under ? 17 : -6)], [s.izk, 'IZK', near ? 40 : 4, yK - 6]]) if (i) { q.line([[0, i * 1e3], [end / unit, i * 1e3]], 'th-fermi'); q.text(W - q.m.r - x, y, name, 'th-t', 'end'); }
   q.line(pts.map(([x, v]) => [x, v.il * 1e3]), 'th-ink'); q.line(pts.map(([x, v]) => [x, v.iz * 1e3]), 'th-a');
   if (here !== null) for (const [f, v] of [[p, z.vo], [q, z.iz * 1e3]]) { f.add('line', { x1: f.X(here / unit), x2: f.X(here / unit), y1: f.m.t, y2: f.H - f.m.b, class: 'th-drop' }); f.add('circle', { cx: f.X(here / unit), cy: f.Y(v), r: 6, class: 'th-dot q' }); }
   const d1 = p.add('circle', { r: 4, class: 'th-dot b' }), d2 = q.add('circle', { r: 4, class: 'th-dot a' }), now = p.text(W - p.m.r, 18, '', 'th-t strong', 'end');
