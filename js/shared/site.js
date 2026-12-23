@@ -56,6 +56,8 @@ export function mountChrome(active) {
     btn.innerHTML = icon(dark ? 'light' : 'dark');
     btn.title = dark ? 'Light theme' : 'Dark theme';
     btn.setAttribute('aria-label', btn.title);
+    // the phone's status bar takes the colour of the bar below it
+    document.querySelector('meta[name="theme-color"]').content = getComputedStyle(document.documentElement).getPropertyValue('--surface-low').trim();
   };
   paint();
   btn.addEventListener('click', () => {

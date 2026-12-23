@@ -19,7 +19,7 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
   <meta name="theme-color" content="#f3f5e9">
-  <script>document.documentElement.dataset.theme = localStorage.getItem('bn-theme') || 'light';</script>
+  <script>if ((document.documentElement.dataset.theme = localStorage.getItem('bn-theme') || 'light') === 'dark') document.querySelector('meta[name="theme-color"]').content = '#1a1d16';</script>
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>

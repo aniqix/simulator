@@ -32,6 +32,28 @@ test('the chosen theme is applied again on every page', async ({ page }) => {
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
 });
 
+test('the phone status bar has the colour of the app bar, in both themes', async ({ page, request }) => {
+  const same = async () => {
+    const [meta, bar] = await page.evaluate(() => {
+      const d = document.createElement('i'); d.style.color = document.querySelector('meta[name="theme-color"]').content; document.body.append(d);
+      return [getComputedStyle(d).color, getComputedStyle(document.querySelector('.rail')).backgroundColor];
+    });
+    expect(meta).toBe(bar);
+    return bar;
+  };
+  await page.goto('index.html');
+  const light = await same();
+  await page.getByRole('button', { name: /dark/i }).click();
+  const dark = await same();
+  expect(dark).not.toBe(light);
+  for (const p of PAGES) { await page.goto(p); expect(await same(), p).toBe(dark); }
+  // before the page's own script runs too, or the bar flashes on every page change
+  for (const p of PAGES.filter(p => !['analog.html', 'practice.html'].includes(p))) expect(await (await request.get(p)).text(), p).toContain("content = '#1a1d16'");
+  expect(dark).toBe('rgb(26, 29, 22)');
+  // Android paints the bottom bar with the manifest's colour in every theme; with none it follows the phone
+  expect((await (await request.get('manifest.webmanifest')).json()).theme_color).toBeUndefined();
+});
+
 test('every page has a link preview with a real picture', async ({ request }) => {
   const LIVE = 'https://aniqix.github.io/simulator/';
   for (const p of PAGES.filter(p => !['analog.html', 'practice.html'].includes(p))) {
