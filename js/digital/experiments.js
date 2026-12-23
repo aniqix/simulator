@@ -60,6 +60,13 @@ export { builder };
 export const make = (fn) => { const b = builder(); b.rails(); fn(b); return { chips: b.chips, wires: b.wires }; };
 
 const bits = (n, k) => Array.from({ length: k }, (_, i) => (n >> i) & 1);
+const pulse = 'pb1';
+
+// the segments a 7447 drives for the digit n
+const seg7 = (n) => {
+  const o = CHIPS['7447'].eval((p) => ({ 7: n & 1, 1: n >> 1 & 1, 2: n >> 2 & 1, 6: n >> 3 & 1, 3: 1, 4: 1, 5: 1 })[p] ?? 0, {});
+  return { a: o[13], b: o[12], c: o[11], d: o[10], e: o[9], f: o[15], g: o[14] };
+};
 
 // ---------- basic gates ----------
 const GATE_INFO = {
@@ -101,6 +108,31 @@ basic.splice(2, 0, {
     b.wire(u.p(2), 'led1', 'Y');
   }),
 });
+
+// ---------- a function from a K-map ----------
+const kmap = [
+  {
+    id: 'kmap-sop', group: 'Logic gates', title: 'Boolean function from a K-map',
+    aim: 'Simplify F(A,B,C,D) = Σm(1,3,5,7,8,9,12,13) with a K-map and build the result with gates.',
+    theory: '<p>The K-map gives two groups of four: minterms 1, 3, 5, 7 make A′D, and 8, 9, 12, 13 make AC′. So F = A′D + AC′. The group C′D (1, 5, 9, 13) is also there, but every 1 in it is already covered, so it is left out.</p><p>Written out in full the function needs eight 4-input ANDs. Simplified it needs two inverters, two ANDs and one OR. B dropped out, so S2 changes nothing. The K-map page under Tools draws the groups for any function.</p>',
+    inputs: ['A', 'B', 'C', 'D'].map((name, i) => ({ name, sw: i + 1 })),
+    outputs: [{ name: 'F', pad: 'led1' }],
+    fn: ({ A, C, D }) => ({ F: (+!A & D) | (A & +!C) }),
+    build: () => make((b) => {
+      const n = b.chip('7404', 6), a = b.chip('7408', 24), o = b.chip('7432', 42);
+      b.power(n); b.power(a); b.power(o);
+      b.wire('sw1', n.p(1), 'A');
+      b.wire('sw3', n.p(3), 'C');
+      b.wire(n.p(2), a.p(1), 'A′ to AND 1');
+      b.wire('sw4', a.p(2), 'D to AND 1');
+      b.wire(n.p(1), a.p(4), 'A to AND 2');
+      b.wire(n.p(4), a.p(5), 'C′ to AND 2');
+      b.wire(a.p(3), o.p(1), 'A′D to OR');
+      b.wire(a.p(6), o.p(2), 'AC′ to OR');
+      b.wire(o.p(3), 'led1', 'F');
+    }),
+  },
+];
 
 // ---------- universality ----------
 const universal = [
@@ -290,6 +322,42 @@ const arithmetic = [
     }),
   },
   {
+    id: 'bcd-adder', group: 'Adders & subtractors', title: 'BCD adder (two 74283)',
+    aim: 'Add two decimal digits. A on S1–S4, B on S5–S8, the units digit on L1–L4 and the tens carry on L5.',
+    theory: '<p>The first 74283 adds in binary. A sum above 9 is not a BCD digit, so the second 74283 adds 6 to skip the six unused codes. The correction is needed when K = C4 + S4·S3 + S4·S2 is 1, and K is also the carry to the next digit.</p><p>Example: 7 + 5 = 12 = 1100. K = 1, and 1100 + 0110 leaves 0010 with a carry: 1 and 2. Use only 0 to 9 on each side; 10 to 15 are not BCD digits.</p>',
+    inputs: [1, 2, 3, 4].map(i => ({ name: 'A' + i, sw: i })).concat([1, 2, 3, 4].map(i => ({ name: 'B' + i, sw: i + 4 }))),
+    outputs: [1, 2, 3, 4].map(i => ({ name: 'Σ' + i, pad: 'led' + i })).concat([{ name: 'Carry', pad: 'led5' }]),
+    fn: (v) => {
+      const s = (v.A1 | v.A2 << 1 | v.A3 << 2 | v.A4 << 3) + (v.B1 | v.B2 << 1 | v.B3 << 2 | v.B4 << 3), k = +(s > 9);
+      const d = bits(s + 6 * k, 4);
+      return { Σ1: d[0], Σ2: d[1], Σ3: d[2], Σ4: d[3], Carry: k };
+    },
+    build: () => make((b) => {
+      const u = b.chip('74283', 2), a = b.chip('7408', 16), o = b.chip('7432', 29), w = b.chip('74283', 42);
+      const A = [5, 3, 14, 12], B = [6, 2, 15, 11], S = [4, 1, 13, 10];
+      b.power(u); b.power(a); b.power(o); b.power(w);
+      A.forEach((p, i) => b.wire('sw' + (i + 1), u.p(p), 'A' + (i + 1)));
+      B.forEach((p, i) => b.wire('sw' + (i + 5), u.p(p), 'B' + (i + 1)));
+      b.wire(u.p(7), b.lo(u.col(7), false), 'C0 to GND');
+      b.wire(u.p(10), a.p(1), 'S4 to AND 1');
+      b.wire(u.p(13), a.p(2), 'S3 to AND 1');
+      b.wire(u.p(10), a.p(4), 'S4 to AND 2');
+      b.wire(u.p(1), a.p(5), 'S2 to AND 2');
+      b.wire(a.p(3), o.p(1), 'S4·S3 to OR 1');
+      b.wire(a.p(6), o.p(2), 'S4·S2 to OR 1');
+      b.wire(o.p(3), o.p(4), 'OR 1 to OR 2');
+      b.wire(u.p(9), o.p(5), 'C4 to OR 2');
+      S.forEach((p, i) => b.wire(u.p(p), w.p(A[i]), 'S' + (i + 1) + ' to the second adder'));
+      b.wire(o.p(6), w.p(2), 'K to B2');
+      b.wire(w.p(2), w.p(15), 'K to B3');
+      b.wire(w.p(6), b.lo(w.col(6), false), 'B1 LOW');
+      b.wire(w.p(11), b.lo(w.col(11), true), 'B4 LOW');
+      b.wire(w.p(7), b.lo(w.col(7), false), 'C0 to GND');
+      S.forEach((p, i) => b.wire(w.p(p), 'led' + (i + 1), 'Σ' + (i + 1)));
+      b.wire(o.p(6), 'led5', 'K, the carry');
+    }),
+  },
+  {
     id: 'comparator-7485', group: 'Adders & subtractors', title: '4-bit comparator (7485)',
     aim: 'Compare A (S1–S4) with B (S5–S8). L1 = A>B, L2 = A=B, L3 = A<B.',
     theory: '<p>The cascade inputs let you chain comparators for wider words. For a single chip, tie IA=B HIGH and the other two LOW, otherwise the A=B output never lights.</p>',
@@ -310,6 +378,36 @@ const arithmetic = [
       b.wire(u.p(5), 'led1', 'A>B');
       b.wire(u.p(6), 'led2', 'A=B');
       b.wire(u.p(7), 'led3', 'A<B');
+    }),
+  },
+  {
+    id: 'comparator-8bit', group: 'Adders & subtractors', title: '8-bit comparator (two 7485)',
+    aim: 'Cascade two 7485 chips to compare 8-bit numbers. L1 = A>B, L2 = A=B, L3 = A<B.',
+    theory: '<p>U1 compares the low four bits and U2 the high four. The three outputs of U1 go into the cascade inputs of U2. U2 looks at them only when its own four bits are equal, so the high half always decides first.</p><p>The trainer has eight switches, so bits 0, 3, 4 and 7 of each number are on switches and the other four are tied LOW. That is enough to test every case: high half different, high half equal, and all equal.</p>',
+    inputs: [7, 4, 3, 0].map((n, i) => ({ name: 'A' + n, sw: i + 1 })).concat([7, 4, 3, 0].map((n, i) => ({ name: 'B' + n, sw: i + 5 }))),
+    outputs: [{ name: 'A>B', pad: 'led1' }, { name: 'A=B', pad: 'led2' }, { name: 'A<B', pad: 'led3' }],
+    fn: (v) => {
+      const a = v.A7 << 7 | v.A4 << 4 | v.A3 << 3 | v.A0, b = v.B7 << 7 | v.B4 << 4 | v.B3 << 3 | v.B0;
+      return { 'A>B': +(a > b), 'A=B': +(a === b), 'A<B': +(a < b) };
+    },
+    build: () => make((b) => {
+      const l = b.chip('7485', 12), h = b.chip('7485', 36);
+      b.power(l); b.power(h);
+      const sw = { A7: 1, A4: 2, A3: 3, A0: 4, B7: 5, B4: 6, B3: 7, B0: 8 };
+      for (const [u, base] of [[l, 0], [h, 4]]) for (const [x, pins] of [['A', [10, 12, 13, 15]], ['B', [9, 11, 14, 1]]]) pins.forEach((p, i) => {
+        const name = x + (base + i);
+        if (sw[name]) b.wire('sw' + sw[name], u.p(p), name);
+        else b.wire(u.p(p), b.lo(u.col(p), u.top(p)), name + ' LOW');
+      });
+      b.wire(l.p(3), b.hi(l.col(3), false), 'U1 IA=B HIGH');
+      b.wire(l.p(2), b.lo(l.col(2), false), 'U1 IA<B LOW');
+      b.wire(l.p(4), b.lo(l.col(4), false), 'U1 IA>B LOW');
+      b.wire(l.p(5), h.p(4), 'A>B to U2');
+      b.wire(l.p(6), h.p(3), 'A=B to U2');
+      b.wire(l.p(7), h.p(2), 'A<B to U2');
+      b.wire(h.p(5), 'led1', 'A>B');
+      b.wire(h.p(6), 'led2', 'A=B');
+      b.wire(h.p(7), 'led3', 'A<B');
     }),
   },
 ];
@@ -355,6 +453,96 @@ const msi = [
       });
       b.wire(u.p(5), 'led1', 'F');
       b.wire(u.p(6), 'led2', 'F′');
+    }),
+  },
+  {
+    id: 'mux-4var', group: 'MUX, DEMUX, encoders', title: '4-variable function with an 8:1 MUX (74151)',
+    aim: 'Implement F(A,B,C,D) = Σm(1,2,6,7,8,11,12,13) with one 74151 and an inverter.',
+    theory: '<p>A, B and C go to the select lines, so each data input covers two minterms that differ only in D. Compare F with D inside each pair: the input is 0, 1, D or D′.</p><p>Here D0 = D, D1 = D′, D2 = 0, D3 = 1, D4 = D′, D5 = D, D6 = 1, D7 = 0. An 8:1 MUX can build any function of four variables this way.</p>',
+    inputs: ['A', 'B', 'C', 'D'].map((name, i) => ({ name, sw: i + 1 })),
+    outputs: [{ name: 'F', pad: 'led1' }],
+    fn: ({ A, B, C, D }) => ({ F: +[1, 2, 6, 7, 8, 11, 12, 13].includes(A << 3 | B << 2 | C << 1 | D) }),
+    build: () => make((b) => {
+      const n = b.chip('7404', 8), u = b.chip('74151', 30);
+      b.power(n); b.power(u);
+      b.wire('sw1', u.p(9), 'A (select C)');
+      b.wire('sw2', u.p(10), 'B (select B)');
+      b.wire('sw3', u.p(11), 'C (select A)');
+      b.wire('sw4', n.p(1), 'D to the inverter');
+      b.wire(u.p(7), b.lo(u.col(7), false), '/G enable');
+      b.wire(n.p(1), u.p(4), 'D0 = D');
+      b.wire(u.p(4), u.p(14), 'D5 = D');
+      b.wire(n.p(2), u.p(3), 'D1 = D′');
+      b.wire(u.p(3), u.p(15), 'D4 = D′');
+      b.wire(u.p(2), b.lo(u.col(2), false), 'D2 LOW');
+      b.wire(u.p(1), b.hi(u.col(1), false), 'D3 HIGH');
+      b.wire(u.p(13), b.hi(u.col(13), true), 'D6 HIGH');
+      b.wire(u.p(12), b.lo(u.col(12), true), 'D7 LOW');
+      b.wire(u.p(5), 'led1', 'F');
+    }),
+  },
+  {
+    id: 'mux-16', group: 'MUX, DEMUX, encoders', title: '16-to-1 multiplexer (two 74157 + 74151)',
+    aim: 'Make a 1-of-16 multiplexer from two 74157 and one 74151, with no other gates. Select code on S1 (S3) to S4 (S0).',
+    theory: '<p>S3 drives the select pin of both 74157 chips. It picks I0–I7 when it is 0 and I8–I15 when it is 1, so inputs n and n + 8 share one 2:1 switch. The eight survivors go to the 74151, and S2, S1, S0 choose one of them.</p><p>The sixteen inputs are tied to the rails here so that Y is 1 when the code is a prime number: 2, 3, 5, 7, 11 or 13. Move any input wire to the other rail to change the function.</p>',
+    inputs: ['S3', 'S2', 'S1', 'S0'].map((name, i) => ({ name, sw: i + 1 })),
+    outputs: [{ name: 'Y', pad: 'led1' }],
+    fn: (v) => ({ Y: +[2, 3, 5, 7, 11, 13].includes(v.S3 << 3 | v.S2 << 2 | v.S1 << 1 | v.S0) }),
+    build: () => make((b) => {
+      const lo = b.chip('74157', 4), hi = b.chip('74157', 20), m = b.chip('74151', 38);
+      b.power(lo); b.power(hi); b.power(m);
+      const D = [4, 3, 2, 1, 15, 14, 13, 12], CH = [[2, 3, 4], [5, 6, 7], [11, 10, 9], [14, 13, 12]];
+      b.wire('sw1', lo.p(1), 'S3 to the first 74157');
+      b.wire(lo.p(1), hi.p(1), 'S3 to the second 74157');
+      [lo, hi].forEach((u, k) => {
+        b.wire(u.p(15), b.lo(u.col(15), true), '/G enable');
+        CH.forEach(([a, c, y], i) => {
+          for (const [p, n] of [[a, 4 * k + i], [c, 4 * k + i + 8]]) {
+            const one = [2, 3, 5, 7, 11, 13].includes(n), top = u.top(p);
+            b.wire(u.p(p), one ? b.hi(u.col(p), top) : b.lo(u.col(p), top), `I${n} ${one ? 'HIGH' : 'LOW'}`);
+          }
+          b.wire(u.p(y), m.p(D[4 * k + i]), `I${4 * k + i} or I${4 * k + i + 8} to D${4 * k + i}`);
+        });
+      });
+      b.wire('sw2', m.p(9), 'S2 (select C)');
+      b.wire('sw3', m.p(10), 'S1 (select B)');
+      b.wire('sw4', m.p(11), 'S0 (select A)');
+      b.wire(m.p(7), b.lo(m.col(7), false), '/G enable');
+      b.wire(m.p(5), 'led1', 'Y');
+    }),
+  },
+  {
+    id: 'serial-74151', group: 'MUX, DEMUX, encoders', title: 'Parallel-to-serial converter (74161 + 74151)',
+    aim: 'Send the eight bits on S1–S8 out one at a time on L1. The bit number is on L2–L4.',
+    theory: '<p>A counter steps the select lines of an 8:1 MUX through 0 to 7, so output Y shows D0, D1 and so on to D7, one bit for each clock pulse, and then starts again.</p><p>The eight switches are also a picture of a waveform: the output repeats that pattern for ever, so any 8-step digital wave can be made. Swap P1 for the CLK pad to watch it run on its own.</p>',
+    inputs: Array.from({ length: 8 }, (_, i) => ({ name: 'D' + i, sw: i + 1 })),
+    outputs: [{ name: 'Y', pad: 'led1' }, { name: 'QA', pad: 'led2' }, { name: 'QB', pad: 'led3' }, { name: 'QC', pad: 'led4' }],
+    script: (() => {
+      const word = [1, 0, 1, 1, 0, 0, 1, 0], out = (n) => ({ Y: word[n], QA: n & 1, QB: n >> 1 & 1, QC: n >> 2 & 1 });
+      return [
+        { set: Object.fromEntries(word.map((v, i) => [i + 1, v])), expect: out(0), note: 'word 10110010, bit 0' },
+        ...Array.from({ length: 8 }, (_, k) => ({ pulse, expect: out((k + 1) % 8), note: `pulse ${k + 1}: bit ${(k + 1) % 8}` })),
+        { set: Object.fromEntries(word.map((v, i) => [i + 1, 1 - v])), expect: { ...out(0), Y: 0 }, note: 'word 01001101, bit 0' },
+        ...Array.from({ length: 7 }, (_, k) => ({ pulse, expect: { ...out(k + 1), Y: 1 - word[k + 1] }, note: `pulse ${k + 9}: bit ${k + 1}` })),
+      ];
+    })(),
+    build: () => make((b) => {
+      const c = b.chip('74161', 8), u = b.chip('74151', 34);
+      b.power(c); b.power(u);
+      b.wire(pulse, c.p(2), 'clock');
+      b.wire(c.p(1), b.hi(c.col(1), false), '/CLR HIGH');
+      b.wire(c.p(7), b.hi(c.col(7), false), 'ENP HIGH');
+      b.wire(c.p(10), b.hi(c.col(10), true), 'ENT HIGH');
+      b.wire(c.p(9), b.hi(c.col(9), true), '/LOAD HIGH');
+      b.wire(c.p(14), u.p(11), 'QA to select A');
+      b.wire(c.p(13), u.p(10), 'QB to select B');
+      b.wire(c.p(12), u.p(9), 'QC to select C');
+      b.wire(u.p(7), b.lo(u.col(7), false), '/G enable');
+      [4, 3, 2, 1, 15, 14, 13, 12].forEach((p, i) => b.wire('sw' + (i + 1), u.p(p), 'D' + i));
+      b.wire(u.p(5), 'led1', 'Y, the serial output');
+      b.wire(c.p(14), 'led2', 'QA');
+      b.wire(c.p(13), 'led3', 'QB');
+      b.wire(c.p(12), 'led4', 'QC');
     }),
   },
   {
@@ -419,6 +607,24 @@ const msi = [
     }),
   },
   {
+    id: 'encoder-74147', group: 'MUX, DEMUX, encoders', title: 'Decimal-to-BCD encoder (74147)',
+    aim: 'Turn a decimal key into its BCD code. Keys 1–8 are S1–S8 and key 9 is the inverted pulser P1̅. BCD on L1 (1) to L4 (8).',
+    theory: '<p>Every input is active-low, so a key is pressed when its switch is LOW. Start with all switches ON (no key: 0000), then turn one OFF. The chip has a priority rule: with several keys down, the highest number wins.</p><p>The outputs are active-low too, so four inverters of a 7404 turn them into ordinary BCD. There is no input for 0: no key pressed already gives 0000.</p>',
+    inputs: Array.from({ length: 8 }, (_, i) => ({ name: '/' + (i + 1), sw: i + 1 })),
+    outputs: [{ name: 'A', pad: 'led1' }, { name: 'B', pad: 'led2' }, { name: 'C', pad: 'led3' }, { name: 'D', pad: 'led4' }],
+    fn: (v) => { let k = 0; for (let i = 1; i <= 8; i++) if (!v['/' + i]) k = i; const [A, B, C, D] = bits(k, 4); return { A, B, C, D }; },
+    build: () => make((b) => {
+      const u = b.chip('74147', 12), n = b.chip('7404', 36);
+      b.power(u); b.power(n);
+      [11, 12, 13, 1, 2, 3, 4, 5].forEach((p, i) => b.wire('sw' + (i + 1), u.p(p), 'key ' + (i + 1)));
+      b.wire('pb1n', u.p(10), 'key 9');
+      [[9, 1, 2], [7, 3, 4], [6, 5, 6], [14, 9, 8]].forEach(([p, i, o], k) => {
+        b.wire(u.p(p), n.p(i), '/' + 'ABCD'[k] + ' to an inverter');
+        b.wire(n.p(o), 'led' + (k + 1), 'ABCD'[k]);
+      });
+    }),
+  },
+  {
     id: 'bcd-7seg', group: 'MUX, DEMUX, encoders', title: 'BCD to 7-segment (7447)',
     aim: 'Show the BCD number on S1–S4 (A is the LSB) on a common-anode display.',
     theory: '<p>The 7447 pulls a segment LOW to light it, which suits a common-anode display. Codes 10–15 give odd shapes on purpose: they are not valid BCD. Keep /LT, /BI and /RBI HIGH for normal operation.</p>',
@@ -446,7 +652,6 @@ const msi = [
 ];
 
 // ---------- sequential ----------
-const pulse = 'pb1';
 const sequential = [
   {
     id: 'sr-latch', group: 'Flip-flops', title: 'SR latch from NAND gates',
@@ -473,6 +678,36 @@ const sequential = [
     }),
   },
   {
+    id: 'sr-clocked', group: 'Flip-flops', title: 'Clocked SR flip-flop from NAND gates',
+    aim: 'Add a clock to the SR latch. S on S1, R on S2, clock on P1. Q on L1, Q′ on L2.',
+    theory: '<p>Two more NAND gates stand in front of the latch. While the clock is LOW they both output 1 and the latch holds, whatever S and R do. While it is HIGH, S = 1 sets Q and R = 1 resets it: the inputs are now active-high.</p><p>S = R = 1 is still forbidden. Both outputs go HIGH during the clock, and nobody can say where Q falls when the clock ends. The JK flip-flop removes that case.</p>',
+    inputs: [{ name: 'S', sw: 1 }, { name: 'R', sw: 2 }],
+    outputs: [{ name: 'Q', pad: 'led1' }, { name: 'Q′', pad: 'led2' }],
+    script: [
+      { set: { 1: 0, 2: 1 }, pulse, expect: { Q: 0, 'Q′': 1 }, note: 'S=0 R=1, clock: reset' },
+      { set: { 2: 0 }, pulse, expect: { Q: 0, 'Q′': 1 }, note: 'S=R=0, clock: holds 0' },
+      { set: { 1: 1 }, expect: { Q: 0, 'Q′': 1 }, note: 'S=1 R=0, no clock: holds' },
+      { pulse, expect: { Q: 1, 'Q′': 0 }, note: 'clock: set' },
+      { set: { 1: 0 }, pulse, expect: { Q: 1, 'Q′': 0 }, note: 'S=R=0, clock: holds 1' },
+      { set: { 2: 1 }, expect: { Q: 1, 'Q′': 0 }, note: 'S=0 R=1, no clock: holds' },
+      { pulse, expect: { Q: 0, 'Q′': 1 }, note: 'clock: reset' },
+    ],
+    build: () => make((b) => {
+      const u = b.chip('7400', 20);
+      b.power(u);
+      b.wire('sw1', u.p(1), 'S');
+      b.wire(pulse, u.p(2), 'clock to gate 1');
+      b.wire(u.p(2), u.p(4), 'clock to gate 2');
+      b.wire('sw2', u.p(5), 'R');
+      b.wire(u.p(3), u.p(9), 'gate 1 to the Q gate');
+      b.wire(u.p(6), u.p(12), 'gate 2 to the Q′ gate');
+      b.wire(u.p(8), u.p(13), 'Q back to gate 4');
+      b.wire(u.p(11), u.p(10), 'Q′ back to gate 3');
+      b.wire(u.p(8), 'led1', 'Q');
+      b.wire(u.p(11), 'led2', 'Q′');
+    }),
+  },
+  {
     id: 'd-ff', group: 'Flip-flops', title: 'D flip-flop (7474)',
     aim: 'Capture D (S1) on the rising edge of the pulser P1. Q on L1, Q′ on L2.',
     theory: '<p>The 7474 copies D to Q only at the instant CLK goes from LOW to HIGH. Changing D at any other time does nothing. /PRE and /CLR are asynchronous and active-low, so they are tied HIGH here.</p>',
@@ -493,6 +728,106 @@ const sequential = [
       b.wire(u.p(1), b.hi(u.col(1), false), '/CLR HIGH');
       b.wire(u.p(5), 'led1', 'Q');
       b.wire(u.p(6), 'led2', 'Q′');
+    }),
+  },
+  {
+    id: 'jk-gates', group: 'Flip-flops', title: 'JK flip-flop from NAND gates',
+    aim: 'Build a master-slave JK flip-flop from gates only. J on S1, K on S2, clock on P1.',
+    theory: '<p>Feeding Q′ back to the J gate and Q to the K gate removes the forbidden input: with J = K = 1 only the gate that would change the state is open, so Q toggles. In a single latch it would toggle again and again while the clock is HIGH. That is the race-around problem.</p><p>Two latches in series cure it. The master listens while the clock is HIGH, the slave copies it when the clock goes LOW, so Q changes once per pulse, when you release P1. Leave J and K alone while P1 is held.</p>',
+    inputs: [{ name: 'J', sw: 1 }, { name: 'K', sw: 2 }],
+    outputs: [{ name: 'Q', pad: 'led1' }, { name: 'Q′', pad: 'led2' }],
+    script: [
+      { set: { 1: 0, 2: 1 }, pulse, expect: { Q: 0, 'Q′': 1 }, note: 'reset' },
+      { set: { 1: 0, 2: 0 }, pulse, expect: { Q: 0, 'Q′': 1 }, note: 'hold' },
+      { set: { 1: 1, 2: 0 }, pulse, expect: { Q: 1, 'Q′': 0 }, note: 'set' },
+      { set: { 1: 0 }, pulse, expect: { Q: 1, 'Q′': 0 }, note: 'hold 1' },
+      { set: { 1: 1, 2: 1 }, pulse, expect: { Q: 0, 'Q′': 1 }, note: 'toggle' },
+      { pulse, expect: { Q: 1, 'Q′': 0 }, note: 'toggle again' },
+    ],
+    build: () => make((b) => {
+      const t = b.chip('7410', 6), m = b.chip('7400', 24), s = b.chip('7400', 42);
+      b.power(t); b.power(m); b.power(s);
+      b.wire('sw1', t.p(1), 'J');
+      b.wire('sw2', t.p(3), 'K');
+      b.wire(pulse, t.p(2), 'clock to the J gate');
+      b.wire(t.p(2), t.p(4), 'clock to the K gate');
+      b.wire(t.p(4), t.p(9), 'clock to the inverter');
+      b.wire(t.p(9), t.p(10), 'tie the inverter inputs');
+      b.wire(t.p(10), t.p(11), 'tie the inverter inputs');
+      b.wire(t.p(12), m.p(1), 'J gate to the master');
+      b.wire(t.p(6), m.p(5), 'K gate to the master');
+      b.wire(m.p(3), m.p(4), 'master Q crossed over');
+      b.wire(m.p(6), m.p(2), 'master Q′ crossed over');
+      b.wire(m.p(3), m.p(9), 'master Q to the slave');
+      b.wire(m.p(6), m.p(12), 'master Q′ to the slave');
+      b.wire(t.p(8), m.p(10), 'clock′ to the slave');
+      b.wire(m.p(10), m.p(13), 'clock′ to the slave');
+      b.wire(m.p(8), s.p(1), 'set line of the slave');
+      b.wire(m.p(11), s.p(5), 'reset line of the slave');
+      b.wire(s.p(3), s.p(4), 'Q crossed over');
+      b.wire(s.p(6), s.p(2), 'Q′ crossed over');
+      b.wire(s.p(6), t.p(13), 'Q′ back to the J gate');
+      b.wire(s.p(3), t.p(5), 'Q back to the K gate');
+      b.wire(s.p(3), 'led1', 'Q');
+      b.wire(s.p(6), 'led2', 'Q′');
+    }),
+  },
+  {
+    id: 'jk-74112', group: 'Flip-flops', title: 'JK flip-flop (74112)',
+    aim: 'Verify the 74112. J on S1, K on S2, /PRE on S3, /CLR on S4, clock on P1 (falling edge).',
+    theory: '<p>The 74112 holds two JK flip-flops that act on the falling edge of the clock, when you release P1. J=K=0 holds, J sets, K resets and J=K=1 toggles.</p><p>/PRE and /CLR are active-low and do not wait for the clock: /PRE = 0 sets Q at once and /CLR = 0 clears it. Keep both HIGH for normal clocking. Power is on the corner pins, 16 and 8, unlike the 7476.</p>',
+    inputs: [{ name: 'J', sw: 1 }, { name: 'K', sw: 2 }, { name: '/PRE', sw: 3 }, { name: '/CLR', sw: 4 }],
+    outputs: [{ name: 'Q', pad: 'led1' }, { name: 'Q′', pad: 'led2' }],
+    script: [
+      { set: { 1: 0, 2: 0, 3: 0, 4: 1 }, expect: { Q: 1, 'Q′': 0 }, note: '/PRE LOW: set, no clock' },
+      { set: { 3: 1, 4: 0 }, expect: { Q: 0, 'Q′': 1 }, note: '/CLR LOW: cleared, no clock' },
+      { set: { 4: 1 }, pulse, expect: { Q: 0, 'Q′': 1 }, note: 'J=K=0, clock: hold' },
+      { set: { 1: 1 }, pulse, expect: { Q: 1, 'Q′': 0 }, note: 'J=1 K=0, clock: set' },
+      { set: { 1: 0 }, pulse, expect: { Q: 1, 'Q′': 0 }, note: 'J=K=0, clock: hold 1' },
+      { set: { 2: 1 }, pulse, expect: { Q: 0, 'Q′': 1 }, note: 'J=0 K=1, clock: reset' },
+      { set: { 1: 1 }, pulse, expect: { Q: 1, 'Q′': 0 }, note: 'J=K=1, clock: toggle' },
+      { pulse, expect: { Q: 0, 'Q′': 1 }, note: 'clock: toggle again' },
+    ],
+    build: () => make((b) => {
+      const u = b.chip('74112', 24);
+      b.power(u);
+      b.wire('sw1', u.p(3), 'J');
+      b.wire('sw2', u.p(2), 'K');
+      b.wire('sw3', u.p(4), '/PRE');
+      b.wire('sw4', u.p(15), '/CLR');
+      b.wire(pulse, u.p(1), 'CLK from P1');
+      b.wire(u.p(5), 'led1', 'Q');
+      b.wire(u.p(6), 'led2', 'Q′');
+    }),
+  },
+  {
+    id: 'jk-convert', group: 'Flip-flops', title: 'JK as a D and a T flip-flop (74112 + 7404)',
+    aim: 'Turn one half of a 74112 into a D flip-flop (D on S1, Q on L1) and the other half into a T flip-flop (T on S2, Q on L2).',
+    theory: '<p>For a D flip-flop, J = D and K = D′ from an inverter: only set and reset are left, so Q takes the value of D. For a T flip-flop, J and K are tied together: T = 0 holds and T = 1 toggles.</p><p>Both halves share the clock on P1 and change on its falling edge. With T = 1 the output runs at half the clock frequency, which is how a counter starts.</p>',
+    inputs: [{ name: 'D', sw: 1 }, { name: 'T', sw: 2 }],
+    outputs: [{ name: 'Q of D', pad: 'led1' }, { name: 'Q of T', pad: 'led2' }],
+    script: [
+      { set: { 1: 1, 2: 0 }, expect: { 'Q of D': 0, 'Q of T': 0 }, note: 'D=1 T=0, no clock' },
+      { pulse, expect: { 'Q of D': 1, 'Q of T': 0 }, note: 'clock: D stored, T holds' },
+      { set: { 1: 0, 2: 1 }, pulse, expect: { 'Q of D': 0, 'Q of T': 1 }, note: 'D=0 T=1, clock' },
+      { set: { 1: 1 }, pulse, expect: { 'Q of D': 1, 'Q of T': 0 }, note: 'D=1 T=1, clock' },
+      { set: { 2: 0 }, pulse, expect: { 'Q of D': 1, 'Q of T': 0 }, note: 'D=1 T=0, clock' },
+      { set: { 1: 0, 2: 1 }, pulse, expect: { 'Q of D': 0, 'Q of T': 1 }, note: 'D=0 T=1, clock' },
+      { set: { 2: 0 }, pulse, expect: { 'Q of D': 0, 'Q of T': 1 }, note: 'D=0 T=0, clock: both hold' },
+    ],
+    build: () => make((b) => {
+      const n = b.chip('7404', 10), u = b.chip('74112', 32);
+      b.power(n); b.power(u);
+      b.wire('sw1', n.p(1), 'D to the inverter');
+      b.wire(n.p(1), u.p(3), 'J1 = D');
+      b.wire(n.p(2), u.p(2), 'K1 = D′');
+      b.wire('sw2', u.p(11), 'J2 = T');
+      b.wire(u.p(11), u.p(12), 'K2 = T');
+      b.wire(pulse, u.p(1), 'clock 1 from P1');
+      b.wire(u.p(1), u.p(13), 'clock 2');
+      for (const [p, t] of [[4, '/PRE1'], [15, '/CLR1'], [10, '/PRE2'], [14, '/CLR2']]) b.wire(u.p(p), b.hi(u.col(p), u.top(p)), t + ' HIGH');
+      b.wire(u.p(5), 'led1', 'Q1, the D flip-flop');
+      b.wire(u.p(9), 'led2', 'Q2, the T flip-flop');
     }),
   },
   {
@@ -554,17 +889,11 @@ const sequential = [
     segMode: 'ca',
     inputs: [{ name: 'Reset', sw: 1 }],
     outputs: ['a', 'b', 'c', 'd', 'e', 'f', 'g'].map(s => ({ name: s, pad: 'seg' + s })),
-    script: (() => {
-      const seg = (n) => {
-        const o = CHIPS['7447'].eval((p) => ({ 7: n & 1, 1: n >> 1 & 1, 2: n >> 2 & 1, 6: n >> 3 & 1, 3: 1, 4: 1, 5: 1 })[p] ?? 0, {});
-        return { a: o[13], b: o[12], c: o[11], d: o[10], e: o[9], f: o[15], g: o[14] };
-      };
-      return [
-        { set: { 1: 1 }, expect: seg(0), note: 'reset shows 0' },
-        { set: { 1: 0 }, expect: seg(0), note: 'release reset' },
-        ...Array.from({ length: 11 }, (_, k) => ({ pulse, expect: seg((k + 1) % 10), note: `pulse ${k + 1} shows ${(k + 1) % 10}` })),
-      ];
-    })(),
+    script: [
+      { set: { 1: 1 }, expect: seg7(0), note: 'reset shows 0' },
+      { set: { 1: 0 }, expect: seg7(0), note: 'release reset' },
+      ...Array.from({ length: 11 }, (_, k) => ({ pulse, expect: seg7((k + 1) % 10), note: `pulse ${k + 1} shows ${(k + 1) % 10}` })),
+    ],
     build: () => make((b) => {
       const c = b.chip('7490', 8), d = b.chip('7447', 34);
       b.power(c); b.power(d);
@@ -584,6 +913,71 @@ const sequential = [
       [['a', 13], ['b', 12], ['c', 11], ['d', 10], ['e', 9], ['f', 15], ['g', 14]].forEach(([s, p]) => b.wire(d.p(p), 'seg' + s, 'segment ' + s));
     }),
   },
+  {
+    id: 'mod-n-74293', group: 'Counters & registers', title: 'Mod-6 ripple counter on a display (74293 + 7447)',
+    aim: 'Shorten a 74293 to count 0–5 and show the count on the 7-segment display. Clock on P1.',
+    theory: '<p>QA into CKB makes the 74293 a 4-bit ripple counter. It clears itself while both R0 pins are HIGH, so connect them to the outputs that are 1 in the number where counting must stop. Here that is 6 = 0110, so R0(1) = QB and R0(2) = QC. State 6 lasts a few nanoseconds and the display goes from 5 to 0.</p><p>For mod-10 use QB and QD (1010), for mod-12 QC and QD (1100). A number with three ones needs an AND gate in front of R0. The 7447 shows only 0 to 9 as digits.</p>',
+    segMode: 'ca',
+    inputs: [],
+    outputs: ['a', 'b', 'c', 'd', 'e', 'f', 'g'].map(s => ({ name: s, pad: 'seg' + s })),
+    script: Array.from({ length: 9 }, (_, k) => ({ ...(k ? { pulse } : {}), expect: seg7(k % 6), note: k ? `pulse ${k} shows ${k % 6}` : 'power-up shows 0' })),
+    build: () => make((b) => {
+      const c = b.chip('74293', 8), d = b.chip('7447', 34);
+      b.power(c); b.power(d);
+      b.wire(pulse, c.p(10), 'clock into CKA');
+      b.wire(c.p(9), c.p(11), 'QA into CKB');
+      b.wire(c.p(5), c.p(12), 'QB to R0(1)');
+      b.wire(c.p(4), c.p(13), 'QC to R0(2)');
+      b.wire(c.p(9), d.p(7), 'QA to A');
+      b.wire(c.p(5), d.p(1), 'QB to B');
+      b.wire(c.p(4), d.p(2), 'QC to C');
+      b.wire(c.p(8), d.p(6), 'QD to D');
+      b.wire(d.p(3), b.hi(d.col(3), false), '/LT HIGH');
+      b.wire(d.p(4), b.hi(d.col(4), false), '/BI HIGH');
+      b.wire(d.p(5), b.hi(d.col(5), false), '/RBI HIGH');
+      [['a', 13], ['b', 12], ['c', 11], ['d', 10], ['e', 9], ['f', 15], ['g', 14]].forEach(([s, p]) => b.wire(d.p(p), 'seg' + s, 'segment ' + s));
+    }),
+  },
+  ...['ring', 'johnson'].map((kind) => {
+    const ring = kind === 'ring';
+    // the sequence on Q1 Q2 Q3 Q4 after k pulses
+    const state = (k) => [0, 1, 2, 3].map(i => (ring ? +(k % 4 === i) : +((k - i + 7) % 8 < 4)));
+    const out = (k) => Object.fromEntries(state(k).map((v, i) => ['Q' + (i + 1), v]));
+    return {
+      id: kind + '-7474', group: 'Counters & registers', title: ring ? 'Ring counter (two 7474)' : 'Johnson counter (two 7474)',
+      aim: ring ? 'Send a single 1 round four D flip-flops. S1 LOW loads 1000, P1 clocks, Q1–Q4 on L1–L4.' : 'Feed the inverted last output back to the first of four D flip-flops. S1 LOW clears, P1 clocks, Q1–Q4 on L1–L4.',
+      theory: ring
+        ? '<p>Each Q feeds the next D, and the last Q feeds the first D, so the pattern moves one place on every clock. With one 1 inside, four flip-flops give four states: a mod-4 counter that needs no decoder.</p><p>It has to be started. S1 LOW presets the first flip-flop and clears the others. Without that it could power up as 0000 and stay there for ever. For mod-N use N flip-flops.</p>'
+        : '<p>This is a ring counter with one change: the last Q′, not Q, goes back to the first D. The register fills with ones from the left and then with zeros, so four flip-flops give eight states: mod-2N.</p><p>Neighbouring states differ in one bit only, so each state can be decoded with a 2-input AND gate without glitches. S1 LOW clears the counter at the start.</p>',
+      inputs: [{ name: ring ? '/Load' : '/Clear', sw: 1 }],
+      outputs: [1, 2, 3, 4].map(i => ({ name: 'Q' + i, pad: 'led' + i })),
+      script: [
+        { set: { 1: 0 }, expect: out(0), note: ring ? 'S1 LOW loads 1000' : 'S1 LOW clears' },
+        { set: { 1: 1 }, expect: out(0), note: 'S1 HIGH, ready to count' },
+        ...Array.from({ length: ring ? 7 : 12 }, (_, k) => ({ pulse, expect: out(k + 1), note: `pulse ${k + 1}: ${state(k + 1).join('')}` })),
+        { set: { 1: 0 }, expect: out(0), note: 'S1 LOW again: back to the start' },
+      ],
+      build: () => make((b) => {
+        const u = b.chip('7474', 12), w = b.chip('7474', 34);
+        b.power(u); b.power(w);
+        // each flip-flop: D, CLK, /PRE, /CLR, Q
+        const ff = [[u, 2, 3, 4, 1, 5], [u, 12, 11, 10, 13, 9], [w, 2, 3, 4, 1, 5], [w, 12, 11, 10, 13, 9]];
+        b.wire(pulse, u.p(3), 'clock');
+        b.wire(u.p(3), u.p(11), 'clock 2');
+        b.wire(u.p(11), w.p(3), 'clock 3');
+        b.wire(w.p(3), w.p(11), 'clock 4');
+        for (let i = 1; i < 4; i++) b.wire(ff[i - 1][0].p(ff[i - 1][5]), ff[i][0].p(ff[i][1]), `Q${i} to D${i + 1}`);
+        b.wire(ring ? w.p(9) : w.p(8), u.p(2), ring ? 'Q4 back to D1' : 'Q4′ back to D1');
+        const start = ff.map(([c, , , pre, clr], i) => (ring && i === 0 ? [c, pre, clr, '/PRE'] : [c, clr, pre, '/CLR']));
+        start.forEach(([c, pin, idle, name], i) => {
+          if (i === 0) b.wire('sw1', c.p(pin), `${name}1 from S1`);
+          else b.wire(start[i - 1][0].p(start[i - 1][1]), c.p(pin), `${name}${i + 1} from S1`);
+          b.wire(c.p(idle), b.hi(c.col(idle), c.top(idle)), `${name === '/PRE' ? '/CLR' : '/PRE'}${i + 1} HIGH`);
+        });
+        ff.forEach(([c, , , , , q], i) => b.wire(c.p(q), 'led' + (i + 1), 'Q' + (i + 1)));
+      }),
+    };
+  }),
   {
     id: 'mod10-74161', group: 'Counters & registers', title: 'Mod-10 counter (74161 + NAND reset)',
     aim: 'Turn a 4-bit synchronous counter into a decade counter by clearing it at 1010.',
@@ -661,5 +1055,5 @@ const extra = [
   },
 ];
 
-export const EXPERIMENTS = [...basic, ...universal, ...arithmetic, ...msi, ...sequential, ...extra];
+export const EXPERIMENTS = [...basic, ...kmap, ...universal, ...arithmetic, ...msi, ...sequential, ...extra];
 export const EXP_GROUPS = [...new Set(EXPERIMENTS.map(e => e.group))];

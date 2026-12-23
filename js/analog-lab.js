@@ -134,7 +134,7 @@ $('#showRef').addEventListener('click', () => { $('#split').classList.remove('re
 
 // ------------------------------------------------------------------ open
 const refData = (e) => ({ parts: e.parts, wires: e.wires.map(w => ({ ...w })), settings: { ...DEFAULT_SETTINGS(), ...structuredClone(e.settings) } });
-function colour(bench) { bench.t.wires.forEach(w => { w.color = bench.board.autoColor(w.a, w.b); }); bench.board.render(); }
+function colour(bench) { bench.t.wires.forEach((w, i) => { w.color = bench.board.autoColor(w.a, w.b, i); }); bench.board.render(); }
 
 function open(e, wantView) {
   exp = e;
@@ -179,7 +179,7 @@ function open(e, wantView) {
 // ------------------------------------------------------------------ overview
 const PART_NAMES = { R: 'resistor', C: 'ceramic capacitor', CE: 'electrolytic capacitor', L: 'inductor', D: 'diode 1N4007', LED: 'LED', Z: 'Zener diode', NPN: 'NPN transistor BC547', PNP: 'PNP transistor BC557', OA: 'op-amp µA741', BD139: 'power transistor BD139', IRF540: 'MOSFET IRF540', LM358: 'dual op-amp LM358', NE555: '555 timer', LM7805: '7805 regulator', BAT: 'battery', XFMR: 'transformer' };
 // the value goes in front of the name, except for parts whose name already says it
-const partName = (p) => (p.type === 'LED' ? `${p.color} LED` : p.type === 'Z' ? `${p.value} V Zener diode` : ['R', 'C', 'CE', 'L', 'BAT', 'XFMR'].includes(p.type) ? `${partLabel(p)} ${PART_NAMES[p.type]}` : PART_NAMES[p.type]);
+const partName = (p) => (p.type === 'IC' ? `${p.chip}, ${CHIPS[p.chip].name}` : p.type === 'LED' ? `${p.color} LED` : p.type === 'Z' ? `${p.value} V Zener diode` : ['R', 'C', 'CE', 'L', 'BAT', 'XFMR'].includes(p.type) ? `${partLabel(p)} ${PART_NAMES[p.type]}` : PART_NAMES[p.type]);
 function bom(e) {
   const map = new Map();
   for (const p of e.parts) {
@@ -193,7 +193,7 @@ function settingText(e) {
   const s = e.settings, out = [];
   if (s.var1 != null && e.wires.some(w => w.a === 'var1' || w.b === 'var1')) out.push(`VAR 1 = ${s.var1} V`);
   if (s.var2 != null && e.wires.some(w => w.a === 'var2' || w.b === 'var2')) out.push(`VAR 2 = ${s.var2} V`);
-  if (e.wires.some(w => w.a === 'p12')) out.push('±12 V on for the op-amp');
+  if (e.wires.some(w => w.a === 'p12')) out.push(e.wires.some(w => w.a === 'm12') ? '±12 V on for the op-amp' : '+12 V on');
   if (s.fg) out.push(`function generator: ${s.fg.wave}, ${fmtSI(s.fg.freq, 'Hz')}, ${fmtSI(s.fg.amp, 'V')} peak${s.fg.offset ? `, offset ${s.fg.offset} V` : ''}`);
   if (s.cc != null) out.push(`current source = ${(s.cc * 1000).toFixed(2)} mA`);
   if (s.pot) out.push(`potentiometer at ${fmtSI(s.pot.r * (1 - s.pot.pos), 'Ω')} (terminals 1–W)`);
@@ -235,7 +235,7 @@ function renderOverview(e) {
 function stepText(item, e) {
   if (item.kind === 'part') {
     const p = item.p;
-    if (DIP8.includes(p.type)) return `Place the ${partLabel(p)} across the channel with pin 1 at hole f${p.col + 1}`;
+    if (isDip(p.type)) return `Place the ${partLabel(p)} across the channel with pin 1 at hole f${p.col + 1}`;
     if (THREE.includes(p.type)) return `Place the ${partName(p)} with ${LEG_NAMES[p.type].join(', ')} in holes ${p.holes.join(', ')}`;
     const pol = { CE: ' (+ lead first)', D: ' (anode first)', LED: ' (anode, the long leg, first)', Z: ' (anode first, band to the cathode)', BAT: ' (+ end first)' }[p.type] || '';
     return `Place ${partName(p)} from ${p.holes[0]} to ${p.holes[1]}${pol}`;
@@ -495,7 +495,7 @@ function renderParts() {
       if (seen.has(k)) continue;
       seen.add(k);
       const n = exp.parts.filter(q => partKey(q) === partKey(p) && q.type === p.type).length;
-      grid.append(partButton(p.type, p.value, p.color, `${n > 1 ? n + ' × ' : ''}${partName(p)}`));
+      grid.append(partButton(p.type, p.value, p.color, `${n > 1 ? n + ' × ' : ''}${partName(p)}`, false, p.chip));
     }
     items.push(grid);
   }
@@ -705,8 +705,14 @@ function renderCheckPanel() {
   renderIssues();
 }
 
+// `check` may be one set of settings or a list: a gate has to be right for every input
 function compare(e, data) {
-  const mk = (data) => { const t = new AnalogTrainer(); t.load(data); t.settings = { ...DEFAULT_SETTINGS(), ...structuredClone(e.settings) }; Object.assign(t.settings, e.check); t.window = e.window; return t; };
+  let r;
+  for (const set of [].concat(e.check || {})) { r = { ...compareAt(e, data, set), set }; if (!r.pass) break; }
+  return r;
+}
+function compareAt(e, data, set) {
+  const mk = (data) => { const t = new AnalogTrainer(); t.load(data); t.settings = { ...DEFAULT_SETTINGS(), ...structuredClone(e.settings) }; Object.assign(t.settings, set); t.window = e.window; return t; };
   const dur = e.window * (e.scope ? 1.5 : 0.2);
   const A = fingerprint(mk(refData(e)), dur), B = fingerprint(mk(data), dur);
   const rows = [];
@@ -732,10 +738,12 @@ function compare(e, data) {
 }
 function runCheck(outEl = $('#checkOut'), { mark = true } = {}) {
   const e = exp;
-  const { pass, flipped, rows, A, B, close } = compare(e, myBench.t.serialize());
+  const { pass, flipped, rows, A, B, close, set } = compare(e, myBench.t.serialize());
   if (pass && mark) { markDone(e.id); drawSide(); }
   const fmt = (p) => (p ? `${fmtSI(p.vmax, 'V')}, ${fmtSI(p.imax, 'A')}` : '—');
   const meterNotes = [];
+  const at = Array.isArray(e.check) ? settingText({ ...e, settings: set }).filter(t => !t.includes('12 V on')).join(', ') : '';
+  if (!pass && at) meterNotes.push('The table below is for ' + at + '.');
   for (const k of ['dmm', 'a1', 'a2']) {
     const a = A.meters[k], b = B.meters[k];
     if (a != null && (b == null || !close(a, b, k === 'dmm' ? 0.05 : 2e-5))) meterNotes.push(`${k === 'dmm' ? 'The multimeter' : k.toUpperCase()} should read about ${k === 'dmm' ? a.toFixed(2) + ' V' : (a * 1000).toFixed(2) + ' mA'}${b == null ? ', but it is not connected on your board' : `, yours reads ${k === 'dmm' ? b.toFixed(2) + ' V' : (b * 1000).toFixed(2) + ' mA'}`}.`);

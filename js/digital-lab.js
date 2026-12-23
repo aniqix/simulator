@@ -109,7 +109,7 @@ function refData(e) {
   return { chips: r.chips.map((c, i) => ({ ...c, ref: 'U' + (i + 1) })), wires: r.wires.map(w => ({ a: w.a, b: w.b, color: 'blue', note: w.note })), segMode: e.segMode || 'cc' };
 }
 function colourWires(bench) {
-  bench.trainer.wires.forEach(w => { w.color = bench.board.autoColor(w.a, w.b); });
+  bench.trainer.wires.forEach((w, i) => { w.color = bench.board.autoColor(w.a, w.b, i); });
   bench.refresh();
 }
 
@@ -176,7 +176,7 @@ function renderOverview(e) {
     el('div', { class: 'ov-card' }, el('h2', {}, 'Theory'), el('div', { html: e.theory })),
     el('div', { class: 'ov-card' }, el('h2', {}, 'Procedure'),
       el('ol', {},
-        el('li', {}, `Place ${chips.map(c => 'a ' + c).join(', ')} across the centre channel of the breadboard.`),
+        el('li', {}, `Place ${chips.map(c => { const n = ref.chips.filter(x => x.type === c).length; return (n > 1 ? n + ' × ' : 'a ') + c; }).join(', ')} across the centre channel of the breadboard.`),
         el('li', {}, 'Connect the trainer\'s +5 V and GND to the power rails, then each chip\'s VCC and GND pin to those rails.'),
         el('li', {}, `Wire the inputs from the switches and the outputs to the LEDs as listed in Connections (${ref.wires.length} wires in the reference build).`),
         el('li', {}, e.fn ? 'Switch the trainer on and go through every input combination, noting the LEDs in the truth table.' : 'Switch the trainer on and apply the inputs and clock pulses in the order shown in Expected sequence.'),
@@ -247,7 +247,7 @@ function setStep(k) {
   const chips = shown.filter(s => s.kind === 'chip').map(s => ({ ...s.chip, ref: 'U' + (s.idx + 1) }));
   const wires = shown.filter(s => s.kind === 'wire').map(s => ({ a: s.wire.a, b: s.wire.b, color: 'blue' }));
   refBench.load({ chips, wires, segMode: exp.segMode || 'cc', switches: refBench.trainer.switches });
-  refBench.trainer.wires.forEach(w => { w.color = refBench.board.autoColor(w.a, w.b); });
+  refBench.trainer.wires.forEach((w, i) => { w.color = refBench.board.autoColor(w.a, w.b, i); });
   const last = shown[shown.length - 1];
   refBench.board.focusWire = last?.kind === 'wire' && stepIndex < refSteps.length ? refBench.trainer.wires[refBench.trainer.wires.length - 1]?.id : null;
   refBench.refresh();

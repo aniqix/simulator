@@ -498,7 +498,7 @@ export class Board {
     this.hooks.change();
   }
 
-  autoColor(a, b) {
+  autoColor(a, b, i = this.t.wires.length) { // i: which wire it is, so neighbours differ
     this.t.buildNets();
     const n = [this.t.netOf(a), this.t.netOf(b)];
     if (n.includes(this.t.uf.find('VCC')) || [a, b].some(x => /^(tp|bp)/.test(x) || PADS[x]?.group === 'vcc')) return 'red';
@@ -507,7 +507,7 @@ export class Board {
     if (pads.includes('sw') || pads.includes('pb') || pads.includes('pbn')) return 'yellow';
     if (pads.includes('led') || pads.includes('seg')) return 'green';
     if (pads.includes('clk') || pads.includes('clkn')) return 'purple';
-    return ['blue', 'orange', 'white', 'green'][this.t.wires.length % 4];
+    return ['blue', 'orange', 'green'][i % 3];
   }
 
   placeAt(p) {

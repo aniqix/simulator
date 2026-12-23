@@ -67,6 +67,10 @@ export function renderSchematic(els) {
       const b = svg('text', { x: x + 19, y: tp[1] + 5, class: 'sc-pm big' }); b.textContent = '+';
       root.append(a, b);
       pts.push([x + 40, y - 36], [x + 40, y + 36]);
+    } else if (e.type === 'BOX') { // a chip: corner to corner, its name in the middle
+      const [[x, y], [x2, y2]] = e.p;
+      root.append(svg('rect', { x, y, width: x2 - x, height: y2 - y, class: 'sc-s fillbg' }));
+      const t = svg('text', { x: (x + x2) / 2, y: (y + y2) / 2 + 4, class: 'sc-val', 'text-anchor': 'middle' }); t.textContent = e.label; root.append(t);
     } else if (e.type === 'NPN' || e.type === 'PNP') {
       const [x, y] = e.p[0], f = e.flip ? -1 : 1, [, tc, te] = terminals(e);
       root.append(svg('circle', { cx: x + 28, cy: y, r: 20, class: 'sc-s fillbg' }));

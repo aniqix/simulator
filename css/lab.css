@@ -95,6 +95,7 @@ body.lab-page { overflow: hidden; }
 
 /* ---------- experiment overview ---------- */
 .ov { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 32px; max-width: 1200px; padding: 12px 8px 32px; }
+.ov > * { min-width: 0; } /* a wide truth table scrolls inside its card */
 .ov-card { margin-bottom: 24px; }
 .ov-card h2 { margin-bottom: 8px; font-size: 16px; line-height: 24px; font-weight: 500; }
 .ov-card p, .ov-card li { max-width: 68ch; color: var(--on-surface-variant); }

@@ -8,7 +8,7 @@ const PINS = { D: ['D'], T: ['T'], JK: ['J', 'K'], SR: ['S', 'R'] }, START = { D
 const wave = Object.fromEntries(Object.entries(START).map(([k, [x, y]]) => [k, [bits(x), bits(y)]]));
 const f = { type: 'JK', trigger: 'fall', async: false, pre: bits('11111111110111111'), clr: bits('11111011111111111') };
 const c = { kind: 'ripple', n: 4, mod: 16, down: false, f: 2, tp: 50 };
-const EXP = { ff: { D: 'd-ff', T: 'jk-ff', JK: 'jk-ff', SR: 'sr-latch' }, counter: { ripple: 'counter-7493', sync: 'mod10-74161', ring: 'shift-74194', johnson: 'chaser-4017' } };
+const EXP = { ff: { D: 'd-ff', T: 'jk-convert', JK: 'jk-ff', SR: 'sr-clocked' }, counter: { ripple: 'counter-7493', sync: 'mod10-74161', ring: 'ring-7474', johnson: 'johnson-7474' } };
 const bar = (n, on) => { if (on) n.setAttribute('text-decoration', 'overline'); return n; }, bin = (v, n) => v.toString(2).padStart(n, '0');
 /** Row r of a timing diagram as points: 1 near the top of the row, 0 near its foot. */
 const level = (r, v) => r + (v ? 0.22 : 0.78);

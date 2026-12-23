@@ -62,12 +62,13 @@ function bcdTo7(activeLow) {
   };
 }
 
-// Edge helpers. prev values live in the chip state.
+// Edge helpers. prev values live in the chip state. Until the board has settled once after power-up
+// (state.live) nothing counts as an edge: outputs coming up are not clock pulses.
 function edge(v, s, pin, falling) {
   const cur = v(pin);
   const before = s['e' + pin];
   s['e' + pin] = cur;
-  if (before === undefined) return false;
+  if (before === undefined || !s.live) return false;
   return falling ? before === 1 && cur === 0 : before === 0 && cur === 1;
 }
 
@@ -93,6 +94,18 @@ function jkff(v, s, k, { j, kk, clk, pre, clr, q, qn }) {
   }
   return { [q]: s[k] | 0, [qn]: +!(s[k] | 0) };
 }
+
+// 7493 and 74293: a ÷2 stage and a ÷8 stage, cleared while both R0 pins are HIGH
+const ripple16 = ({ cka, ckb, r1, r2, q }) => (v, s) => {
+  const ea = edge(v, s, cka, true), eb = edge(v, s, ckb, true);
+  s.a ??= 0; s.b ??= 0;
+  if (v(r1) && v(r2)) { s.a = 0; s.b = 0; }
+  else {
+    if (ea) s.a ^= 1;
+    if (eb) s.b = (s.b + 1) & 7;
+  }
+  return { [q[0]]: s.a, [q[1]]: s.b & 1, [q[2]]: s.b >> 1 & 1, [q[3]]: s.b >> 2 & 1 };
+};
 
 export const CHIPS = {
   '7400': { name: 'Quad 2-input NAND', family: 'Gates', pins: 14, names: N_00, out: [3, 6, 8, 11], eval: quad(AND, L_00, true) },
@@ -298,17 +311,12 @@ export const CHIPS = {
   '7493': {
     name: '4-bit binary ripple counter (÷2 and ÷8)', family: 'Counters & registers', pins: 14, seq: true, vcc: 5, gnd: 10,
     names: ['CKB', 'R0(1)', 'R0(2)', 'NC', 'VCC', 'NC', 'NC', 'QC', 'QB', 'GND', 'QD', 'QA', 'NC', 'CKA'],
-    out: [12, 9, 8, 11],
-    eval: (v, s) => {
-      const ea = edge(v, s, 14, true), eb = edge(v, s, 1, true);
-      s.a ??= 0; s.b ??= 0;
-      if (v(2) && v(3)) { s.a = 0; s.b = 0; }
-      else {
-        if (ea) s.a ^= 1;
-        if (eb) s.b = (s.b + 1) & 7;
-      }
-      return { 12: s.a, 9: s.b & 1, 8: s.b >> 1 & 1, 11: s.b >> 2 & 1 };
-    },
+    out: [12, 9, 8, 11], eval: ripple16({ cka: 14, ckb: 1, r1: 2, r2: 3, q: [12, 9, 8, 11] }),
+  },
+  '74293': {
+    name: '4-bit binary ripple counter (÷2 and ÷8)', family: 'Counters & registers', pins: 14, seq: true,
+    names: ['NC', 'NC', 'NC', 'QC', 'QB', 'NC', 'GND', 'QD', 'QA', 'CKA', 'CKB', 'R0(1)', 'R0(2)', 'VCC'],
+    out: [9, 5, 4, 8], eval: ripple16({ cka: 10, ckb: 11, r1: 12, r2: 13, q: [9, 5, 4, 8] }),
   },
   '4017': {
     name: 'CMOS decade counter / divider, 10 decoded outputs', family: 'Counters & registers', pins: 16, seq: true,

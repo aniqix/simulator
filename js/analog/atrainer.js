@@ -385,7 +385,9 @@ export class AnalogTrainer {
           els.push({ type: 'R', value: 2000, p: [P(H(def.vcc)), P(H(def.gnd))] });
           const drv = {};
           for (const op of def.out) { drv[op] = { type: 'DRV', value: 0, r: 1e9, p: [P(H(op))] }; els.push(drv[op]); }
-          const chipState = {};
+          // open TTL inputs that are only tied to each other still read HIGH
+          if (p.chip.startsWith('74')) for (const [pin, kind] of Object.entries(def.kind)) if (kind === 'in' && usage.get(node(H(+pin))) > 1) els.push({ type: 'R', value: 1e7, p: [P(H(def.vcc)), P(H(+pin))] });
+          const chipState = { live: true };
           const V = (hole) => c.voltageAt(P(hole)) ?? 0;
           behaviors.push(() => {
             const g = V(H(def.gnd)), vcc = V(H(def.vcc)) - g;
@@ -504,6 +506,7 @@ export class AnalogTrainer {
     for (const p of this.parts) {
       partHoles(p).forEach((h, i) => {
         if (p.type === 'OA' && ![1, 2, 3, 5, 6].includes(i)) return; // only pins 2, 3, 4, 6, 7 matter
+        if (p.type === 'IC' && CHIPS[p.chip].kind[i + 1] !== 'in') return; // spare outputs may stay open
         if (p.type === 'LM358' || p.type === 'NE555' || (p.type === 'XFMR' && i === 1)) return; // unused sections, pins and centre taps are normal
         if ((this.usage.get(this.nodeRoot(h)) || 0) <= 1) out.push({ level: 'info', text: `${p.ref} ${p.type === 'OA' ? 'pin ' + (i + 1) : 'lead ' + (i + 1)} is not connected to anything else.` });
       });
@@ -541,6 +544,7 @@ export function fingerprint(trainer, duration) {
 export function partKey(p) {
   if (p.type === 'C' || p.type === 'CE') return 'C:' + (+p.value).toPrecision(3);
   if (p.type === 'LED') return 'LED:' + p.color;
+  if (p.type === 'IC') return 'IC:' + p.chip;
   if (['R', 'L', 'Z'].includes(p.type)) return p.type + ':' + (+p.value).toPrecision(3);
   return p.type;
 }

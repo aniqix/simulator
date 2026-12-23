@@ -638,7 +638,7 @@ export class AnalogBoard {
     this.t.addWire(a, b, color);
     this.hooks.change();
   }
-  autoColor(a, b) {
+  autoColor(a, b, i = this.t.wires.length) { // i: which wire it is, so neighbours differ
     const g = [a, b].map(x => APADS[x]?.id || '');
     const rows = [a, b].map(x => parsePoint(x)?.row);
     if (g.some(x => /^g\d$/.test(x)) || rows.some(r => r === 'tn' || r === 'bn') || g.includes('dmmC')) return 'black';
@@ -649,7 +649,7 @@ export class AnalogBoard {
     if (g.includes('ch2')) return 'purple';
     if (g.some(x => /^a\d/.test(x))) return 'orange';
     if (g.includes('dmmV')) return 'red';
-    return ['green', 'white', 'orange', 'blue'][this.t.wires.length % 4];
+    return ['green', 'orange', 'blue'][i % 3];
   }
 
   removeWire(id) { this.t.wires = this.t.wires.filter(w => w.id !== id); this.t.dirty = true; if (this.selected?.id === id) this.selected = null; this.hooks.change(); }

@@ -203,7 +203,10 @@ export class Trainer {
     let oscillating = false;
     for (let iter = 0; ; iter++) {
       settle();
-      if (iter > 80) { oscillating = true; break; }
+      if (iter > 240) { oscillating = true; break; }
+      // two cross-coupled gates can flip together for ever: past 40 rounds move one output at a time,
+      // so a latch settles on one side and only a real loop keeps going
+      const slow = iter > 40;
       let changed = false;
       for (const c of this.chips) {
         if (!c.powered) continue;
@@ -213,13 +216,15 @@ export class Trainer {
           return v === 0 ? 0 : 1; // floating TTL inputs read HIGH
         };
         const o = def.eval(read, c.state);
-        for (const p of def.out) {
-          if (o[p] !== c.outs[p]) { changed = true; }
-        }
-        c.outs = o;
+        const moved = def.out.filter(p => o[p] !== c.outs[p]);
+        if (moved.length) changed = true;
+        if (!slow) c.outs = o;
+        else if (moved.length) { c.outs = { ...c.outs, [moved[0]]: o[moved[0]] }; break; }
       }
       if (!changed) break;
     }
+
+    for (const c of this.chips) if (c.powered) c.state.live = true;
 
     // ---- diagnostics ----
     if (shorted) issues.push({ level: 'bad', text: '+5V is shorted straight to GND. A real trainer would blow its fuse — remove the wire that joins the two rails.' });

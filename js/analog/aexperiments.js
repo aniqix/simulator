@@ -27,6 +27,10 @@ const NPN = (row, baseCol) => ({ type: 'NPN', holes: [row + (baseCol - 1), row +
 const BAT = (plus, minus, value) => ({ type: 'BAT', holes: [plus, minus], value });
 const XFMR = (row, tapCol, value) => ({ type: 'XFMR', holes: [row + (tapCol - 1), row + tapCol, row + (tapCol + 1)], value }); // T1 CT T2
 const OA = (col) => ({ type: 'OA', col: col - 1 }); // col = breadboard column of pin 1
+const LM358 = (col) => ({ type: 'LM358', col: col - 1 });
+const IC = (chip, col) => ({ type: 'IC', chip, col: col - 1 });
+// inputs A and B of a gate are the two supplies: 0 V or 5 V, all four rows
+const AB = [[0, 0], [0, 5], [5, 0], [5, 5]].map(([var1, var2]) => ({ var1, var2 }));
 const w = (a, b) => ({ a, b });
 
 const RAILS_TOP = [w('var1', 'tp2'), w('g1', 'tn3')];
@@ -495,6 +499,108 @@ export const AEXPERIMENTS = [
     expect: 'With the pot at 3 kΩ (W–3 = 7 kΩ) IN+ is 3.5 V, so the LED is on. Below 2.5 V it goes off.',
   },
 ];
+
+// ------------------------------------------------------------ gates from diodes and transistors, data converters
+AEXPERIMENTS.push(
+  {
+    id: 'diode-or', group: 'Logic gates', title: 'Diode OR gate',
+    aim: 'Build Y = A + B from two diodes and a resistor. A is VAR 1 and B is VAR 2: 0 V is 0 and 5 V is 1.',
+    theory: '<p>A diode conducts when its input is HIGH and pulls the output up to 5 − 0.6 V. The other diode is then reverse-biased, so the two inputs never disturb each other. With both inputs at 0 V nothing conducts and the LED is off.</p><p>The HIGH level comes out one diode drop lower. After a few of these gates in a row it is no longer a clear 1, which is why real gates use transistors.</p>',
+    settings: { var1: 5, var2: 0 }, check: AB, window: DC, controls: ['var1', 'var2'], record: ['var1', 'var2', 'dmm'],
+    parts: [D('b8', 'b14'), D('d10', 'd14'), R('a14', 'a20', 1000), LED('b20', 'tn21')],
+    wires: [w('g1', 'tn3'), w('var1', 'a8'), w('var2', 'a10'), w('dmmV', 'e14'), w('dmmC', 'tn16')],
+    schematic: [two('V', 2, 12, 2, 4, { value: 5, label: 'A' }), W(2, 4, 6, 4), two('D', 6, 4, 10, 4, { label: 'D1' }), two('V', 5, 12, 5, 7, { value: 5, label: 'B' }), W(5, 7, 6, 7), two('D', 6, 7, 10, 7, { label: 'D2' }), W(10, 7, 12, 7), W(12, 7, 12, 4), W(10, 4, 12, 4), two('R', 12, 4, 18, 4, { value: 1000 }), two('LED', 18, 4, 18, 12), W(12, 7, 13, 7), two('VM', 13, 7, 13, 12, { label: 'Y' }), W(2, 12, 5, 12), W(5, 12, 13, 12), W(13, 12, 18, 12), one('GND', 2, 12)],
+    expect: 'Y is 0 V only for 0 + 0. Every other row gives about 4.4 V and lights the LED with 2.6 mA.',
+  },
+  {
+    id: 'diode-and', group: 'Logic gates', title: 'Diode AND gate',
+    aim: 'Build Y = A · B from two diodes and a pull-up resistor. A is VAR 1 and B is VAR 2: 0 V is 0 and 5 V is 1.',
+    theory: '<p>The 4.7 kΩ resistor pulls the output up. An input at 0 V takes that current through its diode and holds the output at 0.6 V, too little to light the LED. Only when both inputs are HIGH are both diodes off and the LED lights.</p><p>The input at 0 V must be able to take 2.4 mA in. Many bench supplies cannot, so in the lab connect a LOW input to ground.</p>',
+    settings: { var1: 5, var2: 5 }, check: AB, window: DC, controls: ['var1', 'var2'], record: ['var1', 'var2', 'dmm'],
+    parts: [R('tp14', 'a14', 4700), D('b14', 'b8'), D('d14', 'd10'), R('c14', 'c20', 1000), LED('b20', 'tn21')],
+    wires: [w('p12', 'tp2'), w('g1', 'tn3'), w('var1', 'a8'), w('var2', 'a10'), w('dmmV', 'e14'), w('dmmC', 'tn16')],
+    schematic: [two('V', 2, 14, 2, 6, { value: 5, label: 'A' }), W(2, 6, 6, 6), two('D', 10, 6, 6, 6, { label: 'D1' }), two('V', 5, 14, 5, 9, { value: 5, label: 'B' }), W(5, 9, 6, 9), two('D', 10, 9, 6, 9, { label: 'D2' }), W(10, 9, 12, 9), W(12, 9, 12, 6), W(10, 6, 12, 6), two('R', 12, 1, 12, 6, { value: 4700 }), W(12, 1, 22, 1), two('V', 22, 14, 22, 1, { value: 12, label: '+12 V' }), two('R', 12, 6, 18, 6, { value: 1000 }), two('LED', 18, 6, 18, 14), W(12, 9, 13, 9), two('VM', 13, 9, 13, 14, { label: 'Y' }), W(2, 14, 5, 14), W(5, 14, 13, 14), W(13, 14, 18, 14), W(18, 14, 22, 14), one('GND', 2, 14)],
+    expect: 'Y is about 3.5 V and the LED is lit only for 1 · 1. Every other row gives about 0.6 V.',
+  },
+  {
+    id: 'bjt-not', group: 'Logic gates', title: 'Transistor NOT gate',
+    aim: 'Build an inverter from one BJT. The input A is VAR 2: 0 V is 0 and 5 V is 1. VAR 1 is the 5 V supply.',
+    theory: '<p>With A = 0 the transistor is off. The collector is pulled up through 470 Ω and the LED lights. With A = 1 the base current saturates the transistor, the collector falls and there is too little voltage left for the LED.</p><p>To be sure of saturation, IB must be larger than IC / β. Here IC is about 8 mA, so 0.05 mA would do and the 8.2 kΩ resistor gives about eight times that. The 100 Ω in the emitter lifts the LOW level to nearly 1 V.</p>',
+    settings: { var1: 5, var2: 0 }, check: [{ var1: 5, var2: 0 }, { var1: 5, var2: 5 }], window: DC, controls: ['var2'], record: ['var2', 'dmm'],
+    parts: [NPN('d', 21), R('tp20', 'a20', 470), R('b15', 'b21', 8200), R('a22', 'tn23', 100), R('c20', 'c28', 560), LED('b28', 'tn29')],
+    wires: [...RAILS_TOP, w('var2', 'a15'), w('dmmV', 'e20'), w('dmmC', 'tn16')],
+    schematic: [two('V', 2, 16, 2, 8, { value: 5, label: 'A' }), W(2, 8, 4, 8), two('R', 4, 8, 9, 8, { value: 8200 }), one('NPN', 9, 8), two('R', 11, 1, 11, 5, { value: 470 }), W(11, 5, 11, 6), two('R', 11, 10, 11, 16, { value: 100 }), W(11, 5, 16, 5), two('R', 16, 5, 16, 10, { value: 560 }), two('LED', 16, 10, 16, 16), W(16, 5, 20, 5), two('VM', 20, 5, 20, 16, { label: 'Y' }), W(11, 1, 24, 1), two('V', 24, 16, 24, 1, { value: 5, label: 'VAR 1' }), W(2, 16, 11, 16), W(11, 16, 16, 16), W(16, 16, 20, 16), W(20, 16, 24, 16), one('GND', 2, 16)],
+    expect: 'A = 0 gives about 3.5 V and the LED is lit. A = 1 gives about 1 V and it is off.',
+  },
+  {
+    id: 'bjt-or', group: 'Logic gates', title: 'Transistor OR gate',
+    aim: 'Build Y = A + B from two transistors in parallel. A is VAR 1 and B is VAR 2: 0 V is 0 and 5 V is 1.',
+    theory: '<p>Both transistors share the supply and one emitter resistor. A HIGH input turns its transistor on and the emitter follows the base, about 0.7 V lower. If either one conducts, the output is HIGH.</p><p>The load current comes from the 12 V supply through the transistor, not from the input. That is the gain over the diode OR gate: the input gives only a few microamperes.</p>',
+    settings: { var1: 5, var2: 0 }, check: AB, window: DC, controls: ['var1', 'var2'], record: ['var1', 'var2', 'dmm'],
+    parts: [NPN('d', 15), NPN('d', 27), R('b9', 'b15', 10000), R('b27', 'b33', 10000), R('a16', 'tn17', 4700), R('e28', 'e38', 1000), LED('b38', 'tn39')],
+    wires: [w('p12', 'tp2'), w('g1', 'tn3'), w('tp14', 'a14'), w('tp26', 'a26'), w('var1', 'a9'), w('var2', 'a33'), w('c16', 'c28'), w('dmmV', 'b16'), w('dmmC', 'tn21')],
+    schematic: [two('V', 1, 16, 1, 6, { value: 5, label: 'A' }), W(1, 6, 3, 6), two('R', 3, 6, 7, 6, { value: 10000 }), one('NPN', 7, 6), two('V', 11, 16, 11, 6, { value: 5, label: 'B' }), W(11, 6, 12, 6), two('R', 12, 6, 16, 6, { value: 10000 }), one('NPN', 16, 6), W(9, 4, 9, 1), W(18, 4, 18, 1), W(9, 1, 18, 1), W(18, 1, 32, 1), W(9, 8, 9, 10), W(9, 10, 18, 10), W(18, 8, 18, 10), two('R', 18, 10, 18, 16, { value: 4700 }), W(18, 10, 23, 10), two('VM', 23, 10, 23, 16, { label: 'Y' }), W(23, 10, 23, 7), two('R', 23, 7, 28, 7, { value: 1000 }), two('LED', 28, 7, 28, 16), two('V', 32, 16, 32, 1, { value: 12, label: '+12 V' }), W(1, 16, 11, 16), W(11, 16, 18, 16), W(18, 16, 23, 16), W(23, 16, 28, 16), W(28, 16, 32, 16), one('GND', 1, 16)],
+    expect: 'Y is 0 V only for 0 + 0. Every other row gives about 4.1 V and lights the LED.',
+  },
+  {
+    id: 'bjt-and', group: 'Logic gates', title: 'Transistor AND gate',
+    aim: 'Build Y = A · B from two transistors in series. A is VAR 1 and B is VAR 2: 0 V is 0 and 5 V is 1.',
+    theory: '<p>The current has to pass through both transistors, so both bases must be HIGH. Then the LED lights and the emitter resistor carries the output voltage. If either transistor is off, the path is broken.</p><p>With A = 0 and B = 1 the output is not exactly 0: the base current of the lower transistor still flows through the emitter resistor. It stays below 0.8 V, the highest voltage a TTL input accepts as LOW.</p>',
+    settings: { var1: 5, var2: 5 }, check: AB, window: DC, controls: ['var1', 'var2'], record: ['var1', 'var2', 'dmm'],
+    parts: [R('tp10', 'a10', 1000), LED('b10', 'b14'), NPN('d', 15), NPN('d', 21), R('c8', 'c15', 10000), R('b21', 'b28', 10000), R('a22', 'tn23', 1000)],
+    wires: [w('p12', 'tp2'), w('g1', 'tn3'), w('var1', 'a8'), w('var2', 'a28'), w('a16', 'a20'), w('dmmV', 'c22'), w('dmmC', 'tn17')],
+    schematic: [two('V', 2, 20, 2, 9, { value: 5, label: 'A' }), W(2, 9, 6, 9), two('R', 6, 9, 11, 9, { value: 10000 }), one('NPN', 11, 9), two('V', 5, 20, 5, 13, { value: 5, label: 'B' }), W(5, 13, 6, 13), two('R', 6, 13, 11, 13, { value: 10000 }), one('NPN', 11, 13), two('LED', 13, 3, 13, 7), two('R', 13, -1, 13, 3, { value: 1000 }), W(13, -1, 22, -1), two('V', 22, 20, 22, -1, { value: 12, label: '+12 V' }), two('R', 13, 15, 13, 20, { value: 1000 }), W(13, 15, 18, 15), two('VM', 18, 15, 18, 20, { label: 'Y' }), W(2, 20, 5, 20), W(5, 20, 13, 20), W(13, 20, 18, 20), W(18, 20, 22, 20), one('GND', 2, 20)],
+    expect: 'Y is about 3.9 V and the LED is lit only for 1 · 1. The other rows give 0 V, or 0.4 V with A = 0 and B = 1.',
+  },
+  {
+    id: 'dac-3bit', group: 'Data converters', title: '3-bit weighted-resistor DAC',
+    aim: 'Turn a 3-bit number into a voltage with three resistors and an op-amp. A 74293 counter supplies the numbers 0 to 7.',
+    theory: '<p>Each bit drives its own resistor into the virtual ground: 10 kΩ for the MSB, 20 kΩ for the middle bit and 40 kΩ for the LSB. Half the resistance gives twice the current, so the currents carry the weights 4, 2 and 1. Rf adds them: Vout = −VH · Rf · (Q2 / 10k + Q1 / 20k + Q0 / 40k).</p><p>The counter runs through all eight codes, so the scope shows the whole truth table as a staircase. With Rf = 10 kΩ the ideal step is VH / 4 = 1.1 V. A TTL LOW is 0.15 V and not 0, so the real step is a little smaller and the staircase does not start at exactly 0. The weak point of this circuit is the wide range of exact resistors it needs; an R-2R ladder needs only two values.</p>',
+    settings: { var1: 5, fg: { wave: 'square', freq: 1000, amp: 2.5, offset: 2.5 } }, window: 0.016, controls: ['fg'], scope: true,
+    parts: [OA(30), IC('74293', 7), R('g24', 'g31', 10000), R('h23', 'h31', 20000), R('j22', 'j31', 40000), R('i31', 'i38', 10000)],
+    wires: [...OPAMP_PWR, w('var1', 'a7'), w('j13', 'bn13'), w('c8', 'c9'), w('a9', 'tn9'), w('fg', 'a11'), w('b12', 'b10'), w('h10', 'f24'), w('g11', 'f23'), w('c12', 'f22'), w('b32', 'g38'), w('g32', 'bn34'), w('ch1', 'c11'), w('ch2', 'j38')],
+    schematic: [two('AC', 1, 15, 1, 8, { amp: 2.5, freq: 1000, wave: 'square', label: 'Clock' }), W(1, 8, 4, 8), two('BOX', 4, 3, 9, 13, { label: '74293' }), W(9, 5, 11, 5), two('R', 11, 5, 17, 5, { value: 10000, label: 'Q2' }), W(9, 8, 11, 8), two('R', 11, 8, 17, 8, { value: 20000, label: 'Q1' }), W(9, 11, 11, 11), two('R', 11, 11, 17, 11, { value: 40000, label: 'Q0' }), W(17, 5, 19, 5), W(17, 8, 19, 8), W(17, 11, 19, 11), W(19, 5, 19, 8), W(19, 8, 19, 11), W(19, 8, 21, 8), one('OA', 21, 9), W(21, 8, 21, 5), two('R', 21, 5, 27, 5, { value: 10000, label: 'Rf' }), W(27, 5, 27, 9), W(25, 9, 27, 9), W(27, 9, 29, 9), two('VM', 29, 9, 29, 15, { label: 'CH2' }), W(21, 10, 21, 15), W(1, 15, 21, 15), W(21, 15, 29, 15), one('GND', 1, 15)],
+    expect: 'CH2 is a staircase going down from −0.26 V to −7.7 V in seven steps of about 1.06 V, then it starts again. CH1 is the clock: every falling edge moves CH2 one step.',
+  },
+  {
+    id: 'flash-adc', group: 'Data converters', title: '3-bit flash ADC',
+    aim: 'Turn a voltage into a 3-bit number with seven comparators and a priority encoder. Turn the potentiometer and read the three LEDs.',
+    theory: '<p>Eight equal resistors divide the reference (VAR 2 = 4 V) into steps of 0.5 V. Every comparator compares the input with its own step, so all those below the input switch at the same moment. This is why a flash ADC is the fastest kind, and also why it is expensive: n bits need 2ⁿ − 1 comparators.</p><p>The comparator outputs go LOW when the input is above the step, because the 74148 has active-low inputs. It reports the highest one. Its outputs are active-low too, so each LED sits between +5 V and an output and lights for a 1. Red is the MSB, yellow the middle bit and green the LSB.</p>',
+    settings: { var1: 5, var2: 4, pot: { r: 10000, pos: 0.54 } }, check: [0, 1, 2, 3, 4, 5, 6, 7].map(k => ({ pot: { r: 10000, pos: 0.05 + 0.1 * k } })), window: DC, controls: ['pot'], record: ['pot', 'dmm'],
+    parts: [
+      R('tn2', 'a2', 1000), R('b2', 'b5', 1000), R('c5', 'c8', 1000), R('b8', 'b11', 1000), R('c11', 'c14', 1000), R('b14', 'b17', 1000), R('c17', 'c20', 1000), R('b20', 'b22', 1000),
+      LM358(23), LM358(29), LM358(35), LM358(41), IC('74148', 48),
+      R('bp58', 'j58', 330), LED('i58', 'i53', 'red'), R('bp59', 'j59', 330), LED('h59', 'h54', 'yellow'), R('tp58', 'a58', 330), LED('c58', 'c55', 'green'),
+    ],
+    wires: [
+      w('var1', 'tp3'), w('g1', 'tn4'), w('tp5', 'bp5'), w('g2', 'bn3'), w('var2', 'a22'),
+      ...[23, 29, 35, 41].flatMap(c => [w('a' + c, 'tp' + c), w('j' + (c + 3), 'bn' + (c + 3))]),
+      w('a48', 'tp47'), w('j55', 'bn55'), w('j52', 'bn52'), w('a54', 'tn55'),
+      // the ladder steps to IN+ of the comparators
+      w('d2', 'g25'), w('d5', 'd26'), w('d8', 'g31'), w('d11', 'd32'), w('d14', 'g37'), w('d17', 'd38'), w('d20', 'g43'),
+      // the input to every IN−
+      w('pot1', 'tp8'), w('pot3', 'tn9'), w('potw', 'h24'), w('g24', 'd25'), w('b25', 'g30'), w('h30', 'd31'), w('b31', 'g36'), w('h36', 'd37'), w('b37', 'g42'),
+      // comparators to the encoder, lowest step first
+      w('h23', 'b53'), w('b24', 'b52'), w('h29', 'b51'), w('b30', 'h48'), w('h35', 'h49'), w('b36', 'h50'), w('h41', 'h51'),
+      // the spare half of the last LM358 is a follower at 0 V
+      w('b42', 'b43'), w('a44', 'tn44'),
+      w('dmmV', 'i24'), w('dmmC', 'tn21'),
+    ],
+    schematic: (() => {
+      const e = [two('V', 0, 35, 0, 0, { value: 4, label: 'VAR 2' }), W(0, 0, 4, 0), two('AC', 7, 35, 7, 31, { label: 'Vin' }), W(7, 31, 7, 27), W(0, 35, 4, 35), W(4, 35, 7, 35), one('GND', 0, 35), two('BOX', 17, 1, 22, 29, { label: '74148' })];
+      for (let k = 7; k >= 1; k--) {
+        const y = 4 * (7 - k) + 4; // comparator k, the highest step on top
+        e.push(two('R', 4, y - 4 + (k < 7 ? 1 : 0), 4, y + 1, { value: 1000 }), W(4, y + 1, 9, y + 1), one('OA', 9, y), W(9, y - 1, 7, y - 1), W(13, y, 17, y));
+        if (k > 1) e.push(W(7, y - 1, 7, y + 3));
+      }
+      e.push(two('R', 4, 29, 4, 33, { value: 1000 }), W(4, 33, 4, 35));
+      ['A2', 'A1', 'A0'].forEach((n, i) => e.push(W(22, 6 + 8 * i, 25, 6 + 8 * i), two('LED', 32, 6 + 8 * i, 25, 6 + 8 * i, { label: n }), two('R', 38, 6 + 8 * i, 32, 6 + 8 * i, { value: 330 })));
+      e.push(W(38, 6, 38, 14), W(38, 14, 38, 22), two('V', 38, 35, 38, 22, { value: 5, label: 'VAR 1' }), W(7, 35, 38, 35));
+      return e;
+    })(),
+    expect: 'Vin is about 2.7 V, so the LEDs show 101 = 5 (2.5 V to 3 V). The number goes up by one at 0.5, 1, 1.5, 2, 2.5, 3 and 3.5 V.',
+  },
+);
 
 for (const e of AEXPERIMENTS) {
   const uses = (id) => e.wires.some(x => x.a === id || x.b === id);

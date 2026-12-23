@@ -115,7 +115,7 @@ test('timing: input waves can be changed, and the counters explain themselves', 
   await slide(page, 'Clock', 10); await expect(say(page)).toContainText('too fast');
   await page.getByRole('button', { name: 'Johnson' }).click(); await expect(say(page)).toContainText('8 states');
   await expectCleanText(page);
-  await page.getByRole('link', { name: 'Open on the breadboard' }).click(); await expect(page).toHaveURL(/digital\.html\?.*exp=chaser-4017/);
+  await page.getByRole('link', { name: 'Open on the breadboard' }).click(); await expect(page).toHaveURL(/digital\.html\?.*exp=johnson-7474/);
   w.done();
 });
 
