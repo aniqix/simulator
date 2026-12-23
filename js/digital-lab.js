@@ -282,10 +282,12 @@ function renderRefSteps() {
       onclick: () => setStep(i + 1),
     }, el('span', {}, s.text)))),
   );
-  host.querySelector('.now')?.scrollIntoView({ block: 'nearest' });
+  // on a phone this would move the whole page and take the board out of sight
+  if (!PHONE.matches) host.querySelector('.now')?.scrollIntoView({ block: 'nearest' });
 }
 function playSteps() {
   if (stepIndex >= refSteps.length) setStep(0);
+  if (PHONE.matches) $('#refHost').scrollIntoView({ behavior: 'smooth', block: 'start' });
   stepTimer = setInterval(() => {
     if (stepIndex >= refSteps.length) { stopStepPlay(); return; }
     setStep(stepIndex + 1);

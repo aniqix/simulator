@@ -280,9 +280,10 @@ function renderRefSteps() {
       el('button', { class: 'btn btn--sm', onclick: () => setStep(N), disabled: stepIndex === N }, 'Show all')),
     el('ol', { class: 'steps' }, ...refSteps.map((s, i) => el('li', { class: 'click ' + (i < stepIndex - 1 || (i === stepIndex - 1 && stepIndex === N) ? 'done' : i === stepIndex - 1 ? 'now' : ''), onclick: () => setStep(i + 1) }, el('span', {}, s.text)))),
   );
-  host.querySelector('.now')?.scrollIntoView({ block: 'nearest' });
+  // on a phone this would move the whole page and take the board out of sight
+  if (!PHONE.matches) host.querySelector('.now')?.scrollIntoView({ block: 'nearest' });
 }
-function play() { if (stepIndex >= refSteps.length) setStep(0); stepTimer = setInterval(() => { if (stepIndex >= refSteps.length) stopPlay(); else setStep(stepIndex + 1); }, 900); renderRefSteps(); }
+function play() { if (stepIndex >= refSteps.length) setStep(0); if (PHONE.matches) $('#refHost').scrollIntoView({ behavior: 'smooth', block: 'start' }); stepTimer = setInterval(() => { if (stepIndex >= refSteps.length) stopPlay(); else setStep(stepIndex + 1); }, 900); renderRefSteps(); }
 function stopPlay() { if (stepTimer) { clearInterval(stepTimer); stepTimer = null; if (exp && view === 'reference') renderRefSteps(); } }
 
 // ------------------------------------------------------------------ instruments panel
