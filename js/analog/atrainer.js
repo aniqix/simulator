@@ -425,11 +425,14 @@ export class AnalogTrainer {
     this.ammEls = amms;
     this.potEls = potEls;
     this.compileIssues = issues;
+    // on a board with DC sources only, capacitors and coils keep their state when a switch or a setting changes
+    const was = els.some(e => e.type === 'AC') ? [] : (c.stores || []).map(e => [e.partId, e._st.c.q0 / e.value]), at = c.t;
     c.els = els;
     c.beforeStep = behaviors.length ? () => behaviors.map(f => f()).some(Boolean) : null; // true when an output jumped
     c.dt = this.window / 600;
     c.reset();
     c.dcOperatingPoint();
+    for (const [id, v] of was) { const e = this.partEls.get(id); if (e && c.stores.includes(e)) { e._st.c.q0 = v * e.value; c.t = at; } }
     this.dirty = false;
     this.nodeRoot = node;
     this.pointOf = (id) => { const r = node(id); return index.has(r) ? pt(r) : null; };

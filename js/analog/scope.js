@@ -3,7 +3,7 @@
 import { el, fmtSI } from '../shared/site.js';
 
 const COL = { 1: '#f2c40f', 2: '#23b5c9' };
-const TIMEBASE = [10e-6, 20e-6, 50e-6, 100e-6, 200e-6, 500e-6, 1e-3, 2e-3, 5e-3, 10e-3, 20e-3, 50e-3];
+const TIMEBASE = [10e-6, 20e-6, 50e-6, 100e-6, 200e-6, 500e-6, 1e-3, 2e-3, 5e-3, 10e-3, 20e-3, 50e-3, 100e-3];
 const VDIV = [0.001, 0.002, 0.005, 0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1, 2, 5];
 
 // automatic measurements on [[t, v], ...]
@@ -109,13 +109,14 @@ export function scopePanel(bench, host) {
   host.replaceChildren(
     el('h3', {}, 'Oscilloscope'),
     el('p', { class: 'hint' }, 'CH1 is yellow, CH2 cyan, both measured against ground. The trigger holds a repeating wave still: it starts the trace where the signal crosses the trigger level.'),
-    el('div', { class: 'scope-ctl' }, seg([['yt', 'Y-T'], ['xy', 'X-Y'], ['fft', 'FFT']], 'mode'), tb, vd),
+    el('div', { class: 'scope-ctl' }, seg([['yt', 'Y-T'], ['xy', 'X-Y'], ['fft', 'FFT']], 'mode'), tb, vd,
+      el('button', { class: 'btn btn--sm', onclick: (e) => { st.hold = !st.hold; e.currentTarget.textContent = st.hold ? 'Run' : 'Hold'; } }, 'Hold')),
     el('div', { class: 'scope-ctl' }, el('span', { class: 'scope-lab' }, 'Trigger'), seg([['ch1', 'CH1'], ['ch2', 'CH2'], ['off', 'Off']], 'trig'), seg([['rise', '↑'], ['fall', '↓']], 'slope'), lvl, el('span', { class: 'scope-lab' }, 'V'), auto),
     cv, status, table);
   syncTb();
 
   function draw() {
-    if (cv.offsetParent === null) return;
+    if (cv.offsetParent === null || st.hold) return;
     st.frame++;
     if (st.mode === 'fft' && st.frame % 4) return; // the spectrum does not need 60 frames a second
     if (st.frame % 30 === 1) syncTb();

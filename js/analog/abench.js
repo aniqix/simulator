@@ -61,7 +61,6 @@ export class AnalogBench {
   }
   settingsChanged() {
     this.t.dirty = true;
-    this.buf = [];
     this.acBuf = [];
     this.dmmAvg = null;
     this.save();
@@ -122,7 +121,7 @@ export class AnalogBench {
   tick(dtReal) {
     const t = this.t;
     if (!t.parts.length && !t.wires.length) { this.board.renderIndicators({ dmm: null, a1: null, a2: null }, { buf: [], window: t.window, vdiv: 1 }); return; }
-    if (t.dirty) { t.compile(); this.buf = []; }
+    if (t.dirty) { t.compile(); if (!t.circuit.t) this.buf = []; }
     const c = t.circuit;
     this.carry += (t.window / 2.5) * dtReal / c.dt;
     let n = Math.floor(this.carry);

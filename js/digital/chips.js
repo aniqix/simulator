@@ -99,8 +99,10 @@ function jkff(v, s, k, { j, kk, clk, pre, clr, q, qn }) {
 const ripple16 = ({ cka, ckb, r1, r2, q }) => (v, s) => {
   const ea = edge(v, s, cka, true), eb = edge(v, s, ckb, true);
   s.a ??= 0; s.b ??= 0;
-  if (v(r1) && v(r2)) { s.a = 0; s.b = 0; }
-  else {
+  const clear = v(r1) && v(r2), cleared = s.r;
+  s.r = clear;
+  if (clear) { s.a = 0; s.b = 0; }
+  else if (!cleared) { // an output that falls because of the clear is not a clock edge
     if (ea) s.a ^= 1;
     if (eb) s.b = (s.b + 1) & 7;
   }

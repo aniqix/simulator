@@ -22,7 +22,7 @@ A free virtual breadboard for electrical and electronic engineering students. Bu
 
 The free breadboard is the main tool. On top of it, common lab experiments come pre-built. Each example has:
 
-1. **Overview** – aim, theory, procedure, circuit diagram or truth table, components and expected results.
+1. **Overview** – aim, theory, a step-by-step procedure, circuit diagram or truth table, components and expected results. Most breadboard examples also list the theory values to compare your readings with.
 2. **Reference build** – the circuit wired on the breadboard and running. Step through the build one part or wire at a time.
 3. **Practice** – an empty breadboard, with the reference one click away. Build it yourself, then press **Check**:
    - digital circuits are tested against every row of the truth table (or the clocked sequence);

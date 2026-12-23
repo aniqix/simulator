@@ -180,6 +180,7 @@ function renderOverview(e) {
         el('li', {}, 'Connect the trainer\'s +5 V and GND to the power rails, then each chip\'s VCC and GND pin to those rails.'),
         el('li', {}, `Wire the inputs from the switches and the outputs to the LEDs as listed in Connections (${ref.wires.length} wires in the reference build).`),
         el('li', {}, e.fn ? 'Switch the trainer on and go through every input combination, noting the LEDs in the truth table.' : 'Switch the trainer on and apply the inputs and clock pulses in the order shown in Expected sequence.'),
+        ...(e.steps || []).map(t => el('li', {}, t)),
         el('li', {}, 'Compare your observations with the expected results.'),
       )),
     el('div', { class: 'ov-card' }, el('h2', {}, 'Precautions'),

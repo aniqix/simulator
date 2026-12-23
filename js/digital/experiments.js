@@ -114,7 +114,13 @@ const kmap = [
   {
     id: 'kmap-sop', group: 'Logic gates', title: 'Boolean function from a K-map',
     aim: 'Simplify F(A,B,C,D) = Σm(1,3,5,7,8,9,12,13) with a K-map and build the result with gates.',
-    theory: '<p>The K-map gives two groups of four: minterms 1, 3, 5, 7 make A′D, and 8, 9, 12, 13 make AC′. So F = A′D + AC′. The group C′D (1, 5, 9, 13) is also there, but every 1 in it is already covered, so it is left out.</p><p>Written out in full the function needs eight 4-input ANDs. Simplified it needs two inverters, two ANDs and one OR. B dropped out, so S2 changes nothing. The K-map page under Tools draws the groups for any function.</p>',
+    theory: '<p>The K-map gives two groups of four: minterms 1, 3, 5, 7 make A′D, and 8, 9, 12, 13 make AC′. So F = A′D + AC′. The group C′D (1, 5, 9, 13) is also there, but every 1 in it is already covered, so it is left out.</p><p>Written out in full the function needs eight 4-input ANDs. Simplified it needs two inverters, two ANDs and one OR. B dropped out, so S2 changes nothing. The K-map page under Tools draws the groups for any function.</p><p>A sum of products can be built from NAND gates alone. Turn every AND and the OR into a NAND and the inversions cancel: F = ((A′D)′ · (AC′)′)′. Group the 0s instead and you get F = (A + D)(A′ + C′), which gives the NOR version in the same way: F = ((A + D)′ + (A′ + C′)′)′.</p>',
+    steps: [
+      'Draw the 4 × 4 map, mark the eight 1s and circle the largest groups of 1, 2, 4 or 8.',
+      'Go through all 16 input rows and compare the LED with the truth table.',
+      'Unlock the board and build the same function with NAND gates only: two as inverters and three for the logic, so two 7400 chips.',
+      'Repeat with a function of your own. Tools, K-map solver, shows the groups and the NAND-only and NOR-only forms.',
+    ],
     inputs: ['A', 'B', 'C', 'D'].map((name, i) => ({ name, sw: i + 1 })),
     outputs: [{ name: 'F', pad: 'led1' }],
     fn: ({ A, C, D }) => ({ F: (+!A & D) | (A & +!C) }),
@@ -325,6 +331,12 @@ const arithmetic = [
     id: 'bcd-adder', group: 'Adders & subtractors', title: 'BCD adder (two 74283)',
     aim: 'Add two decimal digits. A on S1–S4, B on S5–S8, the units digit on L1–L4 and the tens carry on L5.',
     theory: '<p>The first 74283 adds in binary. A sum above 9 is not a BCD digit, so the second 74283 adds 6 to skip the six unused codes. The correction is needed when K = C4 + S4·S3 + S4·S2 is 1, and K is also the carry to the next digit.</p><p>Example: 7 + 5 = 12 = 1100. K = 1, and 1100 + 0110 leaves 0010 with a carry: 1 and 2. Use only 0 to 9 on each side; 10 to 15 are not BCD digits.</p>',
+    steps: [
+      'Add two digits with a sum up to 9, for example 4 + 3. L5 stays off and the result is the plain binary sum.',
+      'Add 5 + 5, 7 + 5 and 9 + 9. Now L5 lights and L1–L4 show the units digit.',
+      'With 7 + 5 set, put the logic probe on the outputs of the first 74283. They still read 1100, before the 6 is added.',
+      'Write a table with the decimal sum, the binary sum, K and the corrected digit for each case.',
+    ],
     inputs: [1, 2, 3, 4].map(i => ({ name: 'A' + i, sw: i })).concat([1, 2, 3, 4].map(i => ({ name: 'B' + i, sw: i + 4 }))),
     outputs: [1, 2, 3, 4].map(i => ({ name: 'Σ' + i, pad: 'led' + i })).concat([{ name: 'Carry', pad: 'led5' }]),
     fn: (v) => {
@@ -360,7 +372,13 @@ const arithmetic = [
   {
     id: 'comparator-7485', group: 'Adders & subtractors', title: '4-bit comparator (7485)',
     aim: 'Compare A (S1–S4) with B (S5–S8). L1 = A>B, L2 = A=B, L3 = A<B.',
-    theory: '<p>The cascade inputs let you chain comparators for wider words. For a single chip, tie IA=B HIGH and the other two LOW, otherwise the A=B output never lights.</p>',
+    theory: '<p>The cascade inputs let you chain comparators for wider words. For a single chip, tie IA=B HIGH and the other two LOW, otherwise the A=B output never lights.</p><p>Let x be 1 for each pair of equal bits: x<sub>i</sub> = A<sub>i</sub>B<sub>i</sub> + A<sub>i</sub>′B<sub>i</sub>′. Then A = B when x<sub>3</sub>x<sub>2</sub>x<sub>1</sub>x<sub>0</sub> = 1, and A &gt; B when A<sub>3</sub>B<sub>3</sub>′ + x<sub>3</sub>A<sub>2</sub>B<sub>2</sub>′ + x<sub>3</sub>x<sub>2</sub>A<sub>1</sub>B<sub>1</sub>′ + x<sub>3</sub>x<sub>2</sub>x<sub>1</sub>A<sub>0</sub>B<sub>0</sub>′ = 1. Swap A and B for A &lt; B. The highest bits that differ decide.</p>',
+    steps: [
+      'Make A3 and B3 different. The answer does not change whatever the lower bits do.',
+      'Make the high bits equal and move the difference down to bit 2, 1 and 0.',
+      'Set A = B. L2 lights only because IA=B is HIGH.',
+      'Unlock the board, keep A = B, tie IA=B LOW and IA>B HIGH. Now L1 lights: with equal words the cascade inputs decide.',
+    ],
     inputs: [0, 1, 2, 3].map(i => ({ name: 'A' + i, sw: i + 1 })).concat([0, 1, 2, 3].map(i => ({ name: 'B' + i, sw: i + 5 }))),
     outputs: [{ name: 'A>B', pad: 'led1' }, { name: 'A=B', pad: 'led2' }, { name: 'A<B', pad: 'led3' }],
     fn: (v) => {
@@ -383,7 +401,13 @@ const arithmetic = [
   {
     id: 'comparator-8bit', group: 'Adders & subtractors', title: '8-bit comparator (two 7485)',
     aim: 'Cascade two 7485 chips to compare 8-bit numbers. L1 = A>B, L2 = A=B, L3 = A<B.',
-    theory: '<p>U1 compares the low four bits and U2 the high four. The three outputs of U1 go into the cascade inputs of U2. U2 looks at them only when its own four bits are equal, so the high half always decides first.</p><p>The trainer has eight switches, so bits 0, 3, 4 and 7 of each number are on switches and the other four are tied LOW. That is enough to test every case: high half different, high half equal, and all equal.</p>',
+    theory: '<p>U1 compares the low four bits and U2 the high four. The three outputs of U1 go into the cascade inputs of U2. U2 looks at them only when its own four bits are equal, so the high half always decides first.</p><p>The trainer has eight switches, so bits 0, 3, 4 and 7 of each number are on switches and the other four are tied LOW. That is enough to test every case: high half different, high half equal, and all equal.</p><p>With H for the high half and L for the low half: A &gt; B = (A &gt; B)<sub>H</sub> + (A = B)<sub>H</sub> · (A &gt; B)<sub>L</sub>, A = B = (A = B)<sub>H</sub> · (A = B)<sub>L</sub>, and A &lt; B = (A &lt; B)<sub>H</sub> + (A = B)<sub>H</sub> · (A &lt; B)<sub>L</sub>.</p>',
+    steps: [
+      'Make bit 7 different. The low half makes no difference.',
+      'Make bits 7 and 4 equal, then change bits 3 and 0. Now U1 decides.',
+      'Set all eight switches equal in pairs. L2 lights.',
+      'With only the low half different, put the logic probe on the three outputs of U1 and follow the result into U2.',
+    ],
     inputs: [7, 4, 3, 0].map((n, i) => ({ name: 'A' + n, sw: i + 1 })).concat([7, 4, 3, 0].map((n, i) => ({ name: 'B' + n, sw: i + 5 }))),
     outputs: [{ name: 'A>B', pad: 'led1' }, { name: 'A=B', pad: 'led2' }, { name: 'A<B', pad: 'led3' }],
     fn: (v) => {
@@ -434,7 +458,13 @@ const msi = [
   {
     id: 'mux-function', group: 'MUX, DEMUX, encoders', title: 'Boolean function with an 8:1 MUX (74151)',
     aim: 'Implement F(X,Y,Z) = Σm(1,2,4,7) by tying the data inputs to the rails.',
-    theory: '<p>With X, Y, Z on the select lines, each data input Dn is simply the value of F for minterm n. Here D1, D2, D4 and D7 go HIGH and the rest go LOW. This F is the sum output of a full adder.</p>',
+    theory: '<p>With X, Y, Z on the select lines, each data input Dn is simply the value of F for minterm n. Here D1, D2, D4 and D7 go HIGH and the rest go LOW. This F is the sum output of a full adder.</p><p>Pin 6 is the inverted output, so it always shows F′. The enable on pin 7 is active-low: when it is HIGH, Y stays LOW whatever the inputs are.</p>',
+    steps: [
+      'Write the truth table of F. Its output column, read from top to bottom, is the list D0 to D7.',
+      'Go through all eight codes and compare L1 with the table. L2 must always be the opposite.',
+      'Unlock the board and move all eight data wires to the other rail. L1 now shows F′ = Σm(0,3,5,6).',
+      'Tie pin 7 HIGH. L1 goes off and stays off for every code.',
+    ],
     inputs: [{ name: 'X', sw: 1 }, { name: 'Y', sw: 2 }, { name: 'Z', sw: 3 }],
     outputs: [{ name: 'F', pad: 'led1' }, { name: 'F′', pad: 'led2' }],
     fn: ({ X, Y, Z }) => { const f = [0, 1, 1, 0, 1, 0, 0, 1][X << 2 | Y << 1 | Z]; return { F: f, 'F′': +!f }; },
@@ -459,6 +489,12 @@ const msi = [
     id: 'mux-4var', group: 'MUX, DEMUX, encoders', title: '4-variable function with an 8:1 MUX (74151)',
     aim: 'Implement F(A,B,C,D) = Σm(1,2,6,7,8,11,12,13) with one 74151 and an inverter.',
     theory: '<p>A, B and C go to the select lines, so each data input covers two minterms that differ only in D. Compare F with D inside each pair: the input is 0, 1, D or D′.</p><p>Here D0 = D, D1 = D′, D2 = 0, D3 = 1, D4 = D′, D5 = D, D6 = 1, D7 = 0. An 8:1 MUX can build any function of four variables this way.</p>',
+    steps: [
+      'Write the truth table in pairs: rows 0 and 1, 2 and 3, and so on. A, B and C are the same inside a pair.',
+      'Beside each pair write 0, 1, D or D′. These are the eight data inputs.',
+      'Go through all 16 rows and compare L1 with the table.',
+      'Repeat with a function of your own. Only the data wires change, never the select wires.',
+    ],
     inputs: ['A', 'B', 'C', 'D'].map((name, i) => ({ name, sw: i + 1 })),
     outputs: [{ name: 'F', pad: 'led1' }],
     fn: ({ A, B, C, D }) => ({ F: +[1, 2, 6, 7, 8, 11, 12, 13].includes(A << 3 | B << 2 | C << 1 | D) }),
@@ -485,6 +521,11 @@ const msi = [
     id: 'mux-16', group: 'MUX, DEMUX, encoders', title: '16-to-1 multiplexer (two 74157 + 74151)',
     aim: 'Make a 1-of-16 multiplexer from two 74157 and one 74151, with no other gates. Select code on S1 (S3) to S4 (S0).',
     theory: '<p>S3 drives the select pin of both 74157 chips. It picks I0–I7 when it is 0 and I8–I15 when it is 1, so inputs n and n + 8 share one 2:1 switch. The eight survivors go to the 74151, and S2, S1, S0 choose one of them.</p><p>The sixteen inputs are tied to the rails here so that Y is 1 when the code is a prime number: 2, 3, 5, 7, 11 or 13. Move any input wire to the other rail to change the function.</p>',
+    steps: [
+      'Go through all 16 codes and compare L1 with the list of primes.',
+      'Hold S2 S1 S0 and flip only S3. The output changes from input n to input n + 8.',
+      'Unlock the board and move the I4 wire to the + rail. L1 now also lights for 0100.',
+    ],
     inputs: ['S3', 'S2', 'S1', 'S0'].map((name, i) => ({ name, sw: i + 1 })),
     outputs: [{ name: 'Y', pad: 'led1' }],
     fn: (v) => ({ Y: +[2, 3, 5, 7, 11, 13].includes(v.S3 << 3 | v.S2 << 2 | v.S1 << 1 | v.S0) }),
@@ -515,6 +556,12 @@ const msi = [
     id: 'serial-74151', group: 'MUX, DEMUX, encoders', title: 'Parallel-to-serial converter (74161 + 74151)',
     aim: 'Send the eight bits on S1–S8 out one at a time on L1. The bit number is on L2–L4.',
     theory: '<p>A counter steps the select lines of an 8:1 MUX through 0 to 7, so output Y shows D0, D1 and so on to D7, one bit for each clock pulse, and then starts again.</p><p>The eight switches are also a picture of a waveform: the output repeats that pattern for ever, so any 8-step digital wave can be made. Swap P1 for the CLK pad to watch it run on its own.</p>',
+    steps: [
+      'Set S1–S8 to a word of your own and note it down.',
+      'Press P1 eight times and write down L1 after each pulse. It must be your word, D0 first.',
+      'Draw L1 against the clock. This is the waveform that the eight switches describe.',
+      'Unlock the board, swap P1 for the CLK pad and press Run. Change a switch while it runs and watch the waveform change.',
+    ],
     inputs: Array.from({ length: 8 }, (_, i) => ({ name: 'D' + i, sw: i + 1 })),
     outputs: [{ name: 'Y', pad: 'led1' }, { name: 'QA', pad: 'led2' }, { name: 'QB', pad: 'led3' }, { name: 'QC', pad: 'led4' }],
     script: (() => {
@@ -610,6 +657,12 @@ const msi = [
     id: 'encoder-74147', group: 'MUX, DEMUX, encoders', title: 'Decimal-to-BCD encoder (74147)',
     aim: 'Turn a decimal key into its BCD code. Keys 1–8 are S1–S8 and key 9 is the inverted pulser P1̅. BCD on L1 (1) to L4 (8).',
     theory: '<p>Every input is active-low, so a key is pressed when its switch is LOW. Start with all switches ON (no key: 0000), then turn one OFF. The chip has a priority rule: with several keys down, the highest number wins.</p><p>The outputs are active-low too, so four inverters of a 7404 turn them into ordinary BCD. There is no input for 0: no key pressed already gives 0000.</p>',
+    steps: [
+      'With all switches ON the display of LEDs is 0000. Turn one switch OFF at a time, 1 to 8, and note the code.',
+      'Hold P1 for key 9. The code is 1001.',
+      'Turn two switches OFF together, for example 3 and 6. The code is that of the higher key.',
+      'Put the logic probe on an output of the 74147 itself. It is the opposite of the LED.',
+    ],
     inputs: Array.from({ length: 8 }, (_, i) => ({ name: '/' + (i + 1), sw: i + 1 })),
     outputs: [{ name: 'A', pad: 'led1' }, { name: 'B', pad: 'led2' }, { name: 'C', pad: 'led3' }, { name: 'D', pad: 'led4' }],
     fn: (v) => { let k = 0; for (let i = 1; i <= 8; i++) if (!v['/' + i]) k = i; const [A, B, C, D] = bits(k, 4); return { A, B, C, D }; },
@@ -656,7 +709,12 @@ const sequential = [
   {
     id: 'sr-latch', group: 'Flip-flops', title: 'SR latch from NAND gates',
     aim: 'Build an active-low SR latch. S1 is /S, S2 is /R. Q on L1, Q′ on L2.',
-    theory: '<p>Two cross-coupled NAND gates store one bit. Pulling /S LOW sets Q = 1, pulling /R LOW resets Q = 0. With both HIGH the latch remembers its last state. Both LOW is the forbidden input: Q and Q′ both go HIGH.</p>',
+    theory: '<p>Two cross-coupled NAND gates store one bit. Pulling /S LOW sets Q = 1, pulling /R LOW resets Q = 0. With both HIGH the latch remembers its last state. Both LOW is the forbidden input: Q and Q′ both go HIGH.</p><p>With active-high inputs the next state is Q⁺ = S + R′Q, and S = R = 1 is not allowed.</p>',
+    steps: [
+      'Go through set, hold, reset and hold in that order. The two hold rows have the same inputs but different outputs: that is memory.',
+      'Set both inputs LOW. Both LEDs light, so Q′ is no longer the opposite of Q.',
+      'From there turn both switches ON one after the other. The one that goes HIGH last wins.',
+    ],
     inputs: [{ name: '/S', sw: 1 }, { name: '/R', sw: 2 }],
     outputs: [{ name: 'Q', pad: 'led1' }, { name: 'Q′', pad: 'led2' }],
     script: [
@@ -680,7 +738,13 @@ const sequential = [
   {
     id: 'sr-clocked', group: 'Flip-flops', title: 'Clocked SR flip-flop from NAND gates',
     aim: 'Add a clock to the SR latch. S on S1, R on S2, clock on P1. Q on L1, Q′ on L2.',
-    theory: '<p>Two more NAND gates stand in front of the latch. While the clock is LOW they both output 1 and the latch holds, whatever S and R do. While it is HIGH, S = 1 sets Q and R = 1 resets it: the inputs are now active-high.</p><p>S = R = 1 is still forbidden. Both outputs go HIGH during the clock, and nobody can say where Q falls when the clock ends. The JK flip-flop removes that case.</p>',
+    theory: '<p>Two more NAND gates stand in front of the latch. While the clock is LOW they both output 1 and the latch holds, whatever S and R do. While it is HIGH, S = 1 sets Q and R = 1 resets it: the inputs are now active-high.</p><p>S = R = 1 is still forbidden. Both outputs go HIGH during the clock, and nobody can say where Q falls when the clock ends. The JK flip-flop removes that case.</p><p>The next state is Q⁺ = S + R′Q, with S · R = 0.</p>',
+    steps: [
+      'Change S and R while P1 is released. Nothing happens.',
+      'Set S = 1, R = 0 and press P1, then S = 0, R = 1 and press P1.',
+      'Hold P1 and change S and R. The output follows them at once: this circuit is level-triggered, not edge-triggered.',
+      'Hold P1 with S = R = 1 and look at both LEDs. Then compare with the JK circuit.',
+    ],
     inputs: [{ name: 'S', sw: 1 }, { name: 'R', sw: 2 }],
     outputs: [{ name: 'Q', pad: 'led1' }, { name: 'Q′', pad: 'led2' }],
     script: [
@@ -710,7 +774,12 @@ const sequential = [
   {
     id: 'd-ff', group: 'Flip-flops', title: 'D flip-flop (7474)',
     aim: 'Capture D (S1) on the rising edge of the pulser P1. Q on L1, Q′ on L2.',
-    theory: '<p>The 7474 copies D to Q only at the instant CLK goes from LOW to HIGH. Changing D at any other time does nothing. /PRE and /CLR are asynchronous and active-low, so they are tied HIGH here.</p>',
+    theory: '<p>The 7474 copies D to Q only at the instant CLK goes from LOW to HIGH. Changing D at any other time does nothing. /PRE and /CLR are asynchronous and active-low, so they are tied HIGH here.</p><p>The next state is Q⁺ = D. /PRE = 0 sets Q and /CLR = 0 clears it without a clock. Both LOW at once is not allowed.</p>',
+    steps: [
+      'Set D and press P1. Q changes when you press, not when you release.',
+      'Change D several times without a clock. Q holds.',
+      'Unlock the board and move the /PRE wire to ground, then back. Q is set without a clock. Do the same with /CLR to clear it.',
+    ],
     inputs: [{ name: 'D', sw: 1 }],
     outputs: [{ name: 'Q', pad: 'led1' }, { name: 'Q′', pad: 'led2' }],
     script: [
@@ -733,7 +802,12 @@ const sequential = [
   {
     id: 'jk-gates', group: 'Flip-flops', title: 'JK flip-flop from NAND gates',
     aim: 'Build a master-slave JK flip-flop from gates only. J on S1, K on S2, clock on P1.',
-    theory: '<p>Feeding Q′ back to the J gate and Q to the K gate removes the forbidden input: with J = K = 1 only the gate that would change the state is open, so Q toggles. In a single latch it would toggle again and again while the clock is HIGH. That is the race-around problem.</p><p>Two latches in series cure it. The master listens while the clock is HIGH, the slave copies it when the clock goes LOW, so Q changes once per pulse, when you release P1. Leave J and K alone while P1 is held.</p>',
+    theory: '<p>Feeding Q′ back to the J gate and Q to the K gate removes the forbidden input: with J = K = 1 only the gate that would change the state is open, so Q toggles. In a single latch it would toggle again and again while the clock is HIGH. That is the race-around problem.</p><p>Two latches in series cure it. The master listens while the clock is HIGH, the slave copies it when the clock goes LOW, so Q changes once per pulse, when you release P1. Leave J and K alone while P1 is held.</p><p>The next state is Q⁺ = JQ′ + K′Q. Put J = K = 1 in and it becomes Q′: a toggle.</p>',
+    steps: [
+      'Test the four rows J K = 00, 01, 10 and 11, each with one press of P1.',
+      'Press P1 and hold it. Q does not change yet. Release it and Q changes: the slave follows on the falling edge.',
+      'With J = K = 1 press P1 eight times and count how often Q goes from 0 to 1. It is four times, half the clock.',
+    ],
     inputs: [{ name: 'J', sw: 1 }, { name: 'K', sw: 2 }],
     outputs: [{ name: 'Q', pad: 'led1' }, { name: 'Q′', pad: 'led2' }],
     script: [
@@ -775,7 +849,13 @@ const sequential = [
   {
     id: 'jk-74112', group: 'Flip-flops', title: 'JK flip-flop (74112)',
     aim: 'Verify the 74112. J on S1, K on S2, /PRE on S3, /CLR on S4, clock on P1 (falling edge).',
-    theory: '<p>The 74112 holds two JK flip-flops that act on the falling edge of the clock, when you release P1. J=K=0 holds, J sets, K resets and J=K=1 toggles.</p><p>/PRE and /CLR are active-low and do not wait for the clock: /PRE = 0 sets Q at once and /CLR = 0 clears it. Keep both HIGH for normal clocking. Power is on the corner pins, 16 and 8, unlike the 7476.</p>',
+    theory: '<p>The 74112 holds two JK flip-flops that act on the falling edge of the clock, when you release P1. J=K=0 holds, J sets, K resets and J=K=1 toggles.</p><p>/PRE and /CLR are active-low and do not wait for the clock: /PRE = 0 sets Q at once and /CLR = 0 clears it. Keep both HIGH for normal clocking. Power is on the corner pins, 16 and 8, unlike the 7476.</p><p>The next state is Q⁺ = JQ′ + K′Q. In the lab the slow clock usually comes from a 555 timer: see the 555 timer LED blinker on the Breadboard page.</p>',
+    steps: [
+      'Set S3 LOW for a moment, then S4. Q is set and cleared without a clock. Keep both HIGH after that.',
+      'Test J K = 00, 01, 10 and 11, each with one press of P1. Test 00 twice, once with Q = 0 and once with Q = 1.',
+      'Q changes when you release P1, not when you press it: the 74112 works on the falling edge.',
+      'Unlock the board, swap P1 for the CLK pad, set J = K = 1 and press Run. Q blinks at half the clock frequency.',
+    ],
     inputs: [{ name: 'J', sw: 1 }, { name: 'K', sw: 2 }, { name: '/PRE', sw: 3 }, { name: '/CLR', sw: 4 }],
     outputs: [{ name: 'Q', pad: 'led1' }, { name: 'Q′', pad: 'led2' }],
     script: [
@@ -803,7 +883,12 @@ const sequential = [
   {
     id: 'jk-convert', group: 'Flip-flops', title: 'JK as a D and a T flip-flop (74112 + 7404)',
     aim: 'Turn one half of a 74112 into a D flip-flop (D on S1, Q on L1) and the other half into a T flip-flop (T on S2, Q on L2).',
-    theory: '<p>For a D flip-flop, J = D and K = D′ from an inverter: only set and reset are left, so Q takes the value of D. For a T flip-flop, J and K are tied together: T = 0 holds and T = 1 toggles.</p><p>Both halves share the clock on P1 and change on its falling edge. With T = 1 the output runs at half the clock frequency, which is how a counter starts.</p>',
+    theory: '<p>For a D flip-flop, J = D and K = D′ from an inverter: only set and reset are left, so Q takes the value of D. For a T flip-flop, J and K are tied together: T = 0 holds and T = 1 toggles.</p><p>Both halves share the clock on P1 and change on its falling edge. With T = 1 the output runs at half the clock frequency, which is how a counter starts.</p><p>Start from Q⁺ = JQ′ + K′Q. With J = D and K = D′ it becomes DQ′ + DQ = D. With J = K = T it becomes TQ′ + T′Q = T ⊕ Q.</p>',
+    steps: [
+      'Set D to 1 and to 0 and press P1 each time. L1 copies D when you release the pulser.',
+      'Set T = 0 and press P1 twice. L2 holds. Set T = 1 and press P1 four times. L2 toggles each time.',
+      'Write both truth tables with the columns input, Q before, Q after, and check them against the two equations.',
+    ],
     inputs: [{ name: 'D', sw: 1 }, { name: 'T', sw: 2 }],
     outputs: [{ name: 'Q of D', pad: 'led1' }, { name: 'Q of T', pad: 'led2' }],
     script: [
@@ -917,6 +1002,12 @@ const sequential = [
     id: 'mod-n-74293', group: 'Counters & registers', title: 'Mod-6 ripple counter on a display (74293 + 7447)',
     aim: 'Shorten a 74293 to count 0–5 and show the count on the 7-segment display. Clock on P1.',
     theory: '<p>QA into CKB makes the 74293 a 4-bit ripple counter. It clears itself while both R0 pins are HIGH, so connect them to the outputs that are 1 in the number where counting must stop. Here that is 6 = 0110, so R0(1) = QB and R0(2) = QC. State 6 lasts a few nanoseconds and the display goes from 5 to 0.</p><p>For mod-10 use QB and QD (1010), for mod-12 QC and QD (1100). A number with three ones needs an AND gate in front of R0. The 7447 shows only 0 to 9 as digits.</p>',
+    steps: [
+      'Press P1 and write down the digit after each pulse. After 5 comes 0.',
+      'Unlock the board and make it mod-10: R0(1) to QB and R0(2) to QD. Now it counts 0 to 9.',
+      'Work out the two R0 wires for mod-9 before you try it: 9 = 1001, so QA and QD.',
+      'Swap P1 for the CLK pad and press Run.',
+    ],
     segMode: 'ca',
     inputs: [],
     outputs: ['a', 'b', 'c', 'd', 'e', 'f', 'g'].map(s => ({ name: s, pad: 'seg' + s })),
@@ -947,8 +1038,18 @@ const sequential = [
       id: kind + '-7474', group: 'Counters & registers', title: ring ? 'Ring counter (two 7474)' : 'Johnson counter (two 7474)',
       aim: ring ? 'Send a single 1 round four D flip-flops. S1 LOW loads 1000, P1 clocks, Q1–Q4 on L1–L4.' : 'Feed the inverted last output back to the first of four D flip-flops. S1 LOW clears, P1 clocks, Q1–Q4 on L1–L4.',
       theory: ring
-        ? '<p>Each Q feeds the next D, and the last Q feeds the first D, so the pattern moves one place on every clock. With one 1 inside, four flip-flops give four states: a mod-4 counter that needs no decoder.</p><p>It has to be started. S1 LOW presets the first flip-flop and clears the others. Without that it could power up as 0000 and stay there for ever. For mod-N use N flip-flops.</p>'
-        : '<p>This is a ring counter with one change: the last Q′, not Q, goes back to the first D. The register fills with ones from the left and then with zeros, so four flip-flops give eight states: mod-2N.</p><p>Neighbouring states differ in one bit only, so each state can be decoded with a 2-input AND gate without glitches. S1 LOW clears the counter at the start.</p>',
+        ? '<p>Each Q feeds the next D, and the last Q feeds the first D, so the pattern moves one place on every clock. With one 1 inside, four flip-flops give four states: a mod-4 counter that needs no decoder.</p><p>It has to be started. S1 LOW presets the first flip-flop and clears the others. Without that it could power up as 0000 and stay there for ever. For mod-N use N flip-flops.</p><p>In symbols: D1 = Q4 and each other D takes the Q before it. N flip-flops give N states out of a possible 2ᴺ, so many states are unused.</p>'
+        : '<p>This is a ring counter with one change: the last Q′, not Q, goes back to the first D. The register fills with ones from the left and then with zeros, so four flip-flops give eight states: mod-2N.</p><p>Neighbouring states differ in one bit only, so each state can be decoded with a 2-input AND gate without glitches. S1 LOW clears the counter at the start.</p><p>In symbols: D1 = Q4′ and each other D takes the Q before it.</p>',
+      steps: ring ? [
+        'Set S1 LOW, then HIGH, with P1 released. This loads 1000. Count only with S1 HIGH.',
+        'Press P1 and write down Q1–Q4 after each pulse. After four pulses the pattern is back.',
+        'Unlock the board and swap P1 for the CLK pad. Each LED is on for one clock in four.',
+      ] : [
+        'Set S1 LOW, then HIGH, with P1 released. This loads 0000. Count only with S1 HIGH.',
+        'Press P1 and write down Q1–Q4 after each pulse. After eight pulses the pattern is back.',
+        'Unlock the board and make it mod-6 with three flip-flops: move the feedback wire from Q4′ to Q3′ and read only L1–L3.',
+        'Compare with the ring counter: twice as many states from the same chips, but each state needs a gate to decode it.',
+      ],
       inputs: [{ name: ring ? '/Load' : '/Clear', sw: 1 }],
       outputs: [1, 2, 3, 4].map(i => ({ name: 'Q' + i, pad: 'led' + i })),
       script: [

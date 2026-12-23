@@ -49,7 +49,7 @@ export function pinoutSVG(def, levels = null, opts = {}) {
 }
 
 // A compact "which pin does what" summary for a chip.
-const fmtName = (n) => (n.startsWith('/') ? n.slice(1) + '̅' : n);
+const fmtName = (n) => (n.startsWith('/') ? n.slice(1) + '̅' : n).replace('<', '&lt;');
 export function pinRoles(def) {
   const sections = new Map();
   const common = { in: [], out: [] };
