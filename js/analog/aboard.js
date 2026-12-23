@@ -572,7 +572,7 @@ export class AnalogBoard {
       if (!ph || ph.kind !== 'hole' || RAIL_ROWS.includes(ph.row)) return { err: 'Tap a breadboard hole for the middle (base) leg.' };
       const holes = [holeId(ph.row, ph.col - 1), pt, holeId(ph.row, ph.col + 1)];
       if (ph.col < 1 || ph.col > COLS - 2 || !holes.every(free)) return { err: 'The three legs need three free holes side by side.' };
-      return { type: pl.type, holes };
+      return { type: pl.type, holes, value: pl.value };
     }
     if (!free(pt)) return { err: pt && APADS[pt] ? 'Parts go on the breadboard. Drag a wire to reach the instruments.' : 'Tap a free breadboard hole.' };
     const ph = parsePoint(pt);
@@ -768,6 +768,15 @@ export class AnalogBoard {
     const pts = p.holes.map(pointXY);
     // a three-leg body sits over its legs; a leg dragged elsewhere bends out to its new hole
     const body3 = () => { const x = (pts[0].x + pts[1].x + pts[2].x) / 3; return { x, y: Math.min(...pts.map(q => q.y)), ax: [x - P, x, x + P] }; };
+    if (p.type === 'XFMR') { // board-mount transformer: a steel core around the winding
+      const mid = body3(), top = mid.y - 38;
+      pts.forEach((q, i) => g.append(svg('line', { x1: q.x, y1: q.y, x2: mid.ax[i], y2: top + 30, class: 'a-lead' })));
+      g.append(svg('rect', { x: mid.x - 25, y: top, width: 50, height: 32, rx: 2, class: 'a-tab' }));
+      g.append(svg('rect', { x: mid.x - 19, y: top + 6, width: 38, height: 20, rx: 2, class: 'a-coil' }));
+      const t = svg('text', { x: mid.x, y: top + 18, class: 'a-partlab inv' }); t.textContent = partLabel(p); g.append(t);
+      LEG_NAMES.XFMR.forEach((L, i) => { const tt = svg('text', { x: pts[i].x, y: pts[i].y + 11, class: 'a-pin' }); tt.textContent = L; g.append(tt); });
+      return g;
+    }
     if (THREE.includes(p.type) && !['NPN', 'PNP'].includes(p.type)) {
       // TO-220 package: metal tab, black body, three legs
       const mid = body3(), top = mid.y - 30;
@@ -832,6 +841,11 @@ export class AnalogBoard {
       case 'L':
         body.append(svg('rect', { x: -half, y: -5, width: half * 2, height: 10, rx: 4, class: 'a-ind' }));
         for (const k of [-0.4, -0.1, 0.2]) body.append(svg('rect', { x: k * half * 2, y: -5, width: 2, height: 10, fill: '#cfa32b' }));
+        break;
+      case 'BAT':
+        body.append(svg('rect', { x: -half, y: -7, width: half * 2, height: 14, rx: 2.5, class: 'a-to220' }));
+        body.append(svg('rect', { x: -half, y: -7, width: 9, height: 14, rx: 2.5, class: 'a-coil' }));
+        body.append(svg('path', { d: `M${-half + 4.5},-2.5 v5 M${-half + 2},0 h5 M${half - 7},0 h4`, class: 'a-pm' }));
         break;
       case 'D': case 'Z':
         body.append(svg('rect', { x: -9, y: -3.6, width: 18, height: 7.2, rx: 2, class: p.type === 'D' ? 'a-diode' : 'a-zener' }));
@@ -960,7 +974,7 @@ export class AnalogBoard {
         L.append(this.drawPart({ id: '_g', type: this.place.type, chip: this.place.chip, col }, true));
       } else if (THREE.includes(this.place.type) && pt && parsePoint(pt)?.kind === 'hole') {
         const ph = parsePoint(pt);
-        if (ph.col > 0 && ph.col < COLS - 1 && !RAIL_ROWS.includes(ph.row)) L.append(this.drawPart({ id: '_g', type: this.place.type, holes: [holeId(ph.row, ph.col - 1), pt, holeId(ph.row, ph.col + 1)] }, true));
+        if (ph.col > 0 && ph.col < COLS - 1 && !RAIL_ROWS.includes(ph.row)) L.append(this.drawPart({ id: '_g', type: this.place.type, holes: [holeId(ph.row, ph.col - 1), pt, holeId(ph.row, ph.col + 1)], value: this.place.value }, true));
       } else if (pt) {
         const { x, y } = pointXY(pt);
         L.append(svg('circle', { cx: x, cy: y, r: 6, class: 'hover-ring' }));

@@ -38,6 +38,7 @@ export function body(type, L, e) {
       else add('line', { x1: c + 9, y1: -10, x2: c + 9, y2: 10, class: 'sc-s' });
       if (type === 'LED') add('path', { d: `M${c - 2},-12 l6,-8 M${c + 5},-10 l6,-8`, class: 'sc-s thin' });
       break;
+    case 'REG': lead(0, L); add('rect', { x: c - 28, y: -12, width: 56, height: 24, class: 'sc-s fillbg' }); break;
     case 'SW': lead(0, c - 14); lead(c + 14, L); add('circle', { cx: c - 14, cy: 0, r: 2.6, class: 'sc-s fill' }); add('circle', { cx: c + 14, cy: 0, r: 2.6, class: 'sc-s fill' }); add('line', { x1: c - 14, y1: 0, x2: c + 13, y2: -12, class: 'sc-s' }); break;
     default: lead(0, L);
   }

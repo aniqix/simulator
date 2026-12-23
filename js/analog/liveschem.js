@@ -10,7 +10,7 @@ const COLORS = Array.from({ length: 10 }, (_, i) => `var(--net-${i})`);
 
 function pinNames(p) {
   if (p.type === 'R' || p.type === 'C' || p.type === 'L') return ['1', '2'];
-  if (p.type === 'CE') return ['+', '−'];
+  if (p.type === 'CE' || p.type === 'BAT') return ['+', '−'];
   if (['D', 'LED', 'Z'].includes(p.type)) return ['A', 'K'];
   if (LEG_NAMES[p.type]) return LEG_NAMES[p.type];
   if (DIP_PINS[p.type]) return DIP_PINS[p.type];
@@ -40,8 +40,8 @@ export function boardSchematic(t, { onPick, cols: wantCols } = {}) {
   const items = [];
   for (const p of t.parts) {
     const holes = partHoles(p), names = pinNames(p);
-    const sym = { R: 'R', C: 'C', CE: 'C', L: 'L', D: 'D', LED: 'LED', Z: 'Z' }[p.type];
-    if (sym) items.push({ kind: 'two', p, sym, nets: holes.map(netOf), label: p.ref, value: partLabel(p), polar: p.type === 'CE' });
+    const sym = { R: 'R', C: 'C', CE: 'C', L: 'L', D: 'D', LED: 'LED', Z: 'Z', BAT: 'V' }[p.type];
+    if (sym) items.push({ kind: 'two', p, sym, nets: p.type === 'BAT' ? holes.map(netOf).reverse() : holes.map(netOf), label: p.ref, value: partLabel(p), polar: p.type === 'CE' });
     else {
       let pins = holes.map((h, i) => ({ name: names[i], net: netOf(h), used: netOf(h).members.length > 1 || (t.usage.get(root(h)) || 0) > 1 }));
       if (isDip(p.type)) pins = pins.filter(x => x.used);

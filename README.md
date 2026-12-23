@@ -12,7 +12,7 @@ A free virtual breadboard for electrical and electronic engineering students. Bu
 
 | Section | What it does |
 |---|---|
-| **Breadboard** | The page the site opens on: analog parts and logic chips on one board, with a DC supply (±12 V, two variable outputs), function generator, multimeter (DC volts, true-RMS AC volts, resistance, continuity), two DC ammeters, a moving-iron AC voltmeter and AC ammeter, a two-channel oscilloscope (trigger, automatic measurements, X-Y, FFT), switches, constant-current source and potentiometer. An **Analyse** tab draws a live schematic of your board, a Bode plot and part curves. 25 common experiments included as ready-made examples. |
+| **Breadboard** | The page the site opens on: analog parts and logic chips on one board, with a DC supply (±12 V, two variable outputs), function generator, multimeter (DC volts, true-RMS AC volts, resistance, continuity), two DC ammeters, a moving-iron AC voltmeter and AC ammeter, a two-channel oscilloscope (trigger, automatic measurements, X-Y, FFT), switches, constant-current source and potentiometer. An **Analyse** tab draws a live schematic of your board, a Bode plot and part curves. 45 common experiments included as ready-made examples. |
 | **Digital** | A free digital breadboard: 30 real 74xx chips, switches, LEDs, 7-segment display, clock, pulsers and logic probe. 29 common experiments included as ready-made examples. |
 | **Schematic** | A free-form schematic sandbox. |
 | **Tools** | Resistor and capacitor codes, LED resistor, Ohm's law and dividers, RC/RLC, op-amp gain, 555 timer, number bases and codes, and the **K-map solver** (K-map, truth table, Boolean expression, minterm and maxterm input). **PSpice netlist** runs the text of a `.cir` file in the browser: `.OP`, `.DC` (nested too), `.AC`, `.TRAN`, `.STEP`, `.TF`, `.IC`, subcircuits, parameters and model cards, with Probe-style traces such as `VDB(2)`, `IC(Q1)` or `V(2)/V(1)`, zoom, measurements, output tables and CSV. Mistakes are explained with their line number. |
@@ -49,11 +49,11 @@ Every example also has **Find the fault** (one hidden mistake to track down and 
 
 ### Parts
 
-Resistors, capacitors (ceramic and electrolytic), inductors, 1N4007, LEDs, Zeners, BC547/BC557, BD139, IRF540, µA741, LM358, NE555, LM7805, and 31 logic chips from the 7400 series plus the CD4017.
+Resistors, capacitors (ceramic and electrolytic), inductors, 1N4007, LEDs, Zeners, BC547/BC557, BD139, IRF540, µA741, LM358, NE555, LM7805, batteries, a centre-tap mains transformer, and 31 logic chips from the 7400 series plus the CD4017.
 
 ### Analog experiments
 
-Ohm's law · series and parallel resistors · voltage divider · KVL and KCL · superposition · Thevenin · Norton · maximum power transfer · RC charging and discharging · RC low-pass and high-pass filters · series RLC · diode characteristic · half-wave rectifier · clipper · Zener regulator · LED · BJT switch · common-emitter amplifier · 741 inverting, non-inverting, follower, summing, comparator and integrator
+Ohm's law · series and parallel resistors · voltage divider · KVL and KCL · superposition · Thevenin · Norton · maximum power transfer · RC charging and discharging · RC with a pulse input · RC low-pass, high-pass, band-pass and band-stop filters · series RLC · diode characteristic · Zener characteristic · half-wave, centre-tap and bridge rectifiers · series, shunt and biased clippers · clampers · Zener regulator · 7805 regulator · DC adapter · LED · BJT switch · BJT characteristics in common emitter, common base and common collector · common-emitter amplifier · tuned amplifier · 741 inverting, non-inverting, follower, summing, comparator and integrator · Wheatstone bridge · 555 blinker · MOSFET switch · LM358 comparator
 
 ### Digital experiments
 

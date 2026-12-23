@@ -10,13 +10,13 @@ import { drawPlot } from './plot.js';
 const cols = (host) => Math.max(2, Math.min(4, Math.floor((host.clientWidth || 300) / 150)));
 
 // ---------------------------------------------------------------- Bode plot
-export function bode(data, { f0 = 10, f1 = 1e6, perDecade = 20 } = {}) {
+export function bode(data, { f0 = 10, f1 = 1e6, perDecade = 100 } = {}) {
   const t = new AnalogTrainer();
   t.load(data);
   if (!t.settings.power) return { error: 'Switch the trainer’s power on first.' };
   t.compile();
   const c = t.circuit;
-  const src = c.els.find(e => e.type === 'AC');
+  const src = c.els.find(e => e.type === 'AC' && !e.mains);
   if (!src) return { error: 'Wire the function generator into your circuit: it is the input signal for the sweep.' };
   if (!t.connected('ch2')) return { error: 'Connect CH2 to the output you want to plot. CH1 on the input is optional; without it the generator output is the reference.' };
   const inPt = t.connected('ch1') ? t.pointOf('ch1') : t.pointOf('fg');

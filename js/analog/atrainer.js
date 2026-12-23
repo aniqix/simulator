@@ -50,6 +50,7 @@ export const ACA_RANGES = [0.01, 0.1, 1];
 export const DMM_MODES = { dcv: 'V⎓', acv: 'V~', ohm: 'Ω', cont: '•))' };
 // the multimeter's resistance ranges use a 1 V test source behind 10 kΩ, like a real meter's
 // low-voltage ohms circuit; the reading is R = Rs·V / (V0 − V)
+export const MAINS = 50; // Hz, what the transformer is plugged into
 export const OHM_V0 = 1, OHM_RS = 10000, OHM_OL = 40e6;
 
 export const railHasHole = (c) => c % 6 !== 5;
@@ -95,11 +96,13 @@ export const PARTS = {
   LM358: { name: 'Dual op-amp LM358', leads: 8 },
   NE555: { name: 'Timer NE555', leads: 8 },
   LM7805: { name: 'Regulator LM7805 (+5 V)', leads: 3 },
+  BAT: { name: 'Battery', leads: 2, unit: 'V', def: 3, polar: true },
+  XFMR: { name: 'Centre-tap transformer', leads: 3, unit: 'V', def: 9 }, // the value is the rms voltage of each half
 };
 // 8-pin DIP parts sit across the channel; 3-lead parts sit in one row
 export const DIP8 = ['OA', 'LM358', 'NE555'];
-export const THREE = ['NPN', 'PNP', 'BD139', 'IRF540', 'LM7805'];
-export const LEG_NAMES = { NPN: ['C', 'B', 'E'], PNP: ['C', 'B', 'E'], BD139: ['E', 'C', 'B'], IRF540: ['G', 'D', 'S'], LM7805: ['IN', 'G', 'OUT'] };
+export const THREE = ['NPN', 'PNP', 'BD139', 'IRF540', 'LM7805', 'XFMR'];
+export const LEG_NAMES = { NPN: ['C', 'B', 'E'], PNP: ['C', 'B', 'E'], BD139: ['E', 'C', 'B'], IRF540: ['G', 'D', 'S'], LM7805: ['IN', 'G', 'OUT'], XFMR: ['T1', 'CT', 'T2'] };
 export const DIP_PINS = {
   OA: ['NULL', 'IN−', 'IN+', 'V−', 'NULL', 'OUT', 'V+', 'NC'],
   LM358: ['OUT1', 'IN1−', 'IN1+', 'GND', 'IN2+', 'IN2−', 'OUT2', 'V+'],
@@ -138,6 +141,8 @@ export function partLabel(p) {
     case 'LM358': return 'LM358';
     case 'NE555': return 'NE555';
     case 'LM7805': return 'LM7805';
+    case 'BAT': return fmt(p.value, 'V');
+    case 'XFMR': return `${p.value}-0-${p.value} V`;
     case 'IC': return p.chip.startsWith('74') ? '74LS' + p.chip.slice(2) : 'CD' + p.chip;
   }
   return '';
@@ -187,7 +192,7 @@ export class AnalogTrainer {
     return m;
   }
   nextRef(type) {
-    const prefix = { R: 'R', C: 'C', CE: 'C', L: 'L', D: 'D', LED: 'D', Z: 'D', NPN: 'Q', PNP: 'Q', OA: 'U', BD139: 'Q', IRF540: 'Q', LM358: 'U', NE555: 'U', LM7805: 'U', IC: 'U' }[type];
+    const prefix = { R: 'R', C: 'C', CE: 'C', L: 'L', D: 'D', LED: 'D', Z: 'D', NPN: 'Q', PNP: 'Q', OA: 'U', BD139: 'Q', IRF540: 'Q', LM358: 'U', NE555: 'U', LM7805: 'U', BAT: 'B', XFMR: 'T', IC: 'U' }[type];
     const used = new Set(this.parts.map(p => p.ref));
     let i = 1;
     while (used.has(prefix + i)) i++;
@@ -310,6 +315,7 @@ export class AnalogTrainer {
       if (r === node('var2')) return s.var2;
       return null;
     };
+    const inside = () => [-20 * els.length - 40, -20]; // a node behind a part's own series resistance
     for (const p of this.parts) {
       const h = partHoles(p);
       const n = h.map(node);
@@ -326,6 +332,22 @@ export class AnalogTrainer {
         case 'D': e = { type: 'D', p: [P(h[0]), P(h[1])] }; break;
         case 'LED': e = { type: 'LED', color: p.color, p: [P(h[0]), P(h[1])] }; break;
         case 'Z': e = { type: 'Z', vz: p.value, p: [P(h[0]), P(h[1])] }; break;
+        case 'BAT': { // 0.1 Ω inside, so a shorted battery still has an answer
+          const m = inside();
+          els.push({ type: 'R', value: 0.1, p: [m, P(h[0])] });
+          e = { type: 'V', value: p.value, p: [P(h[1]), m], outV: true };
+          break;
+        }
+        case 'XFMR': { // two halves in series, 1 Ω of winding resistance each
+          const half = (from, to) => {
+            const m = inside();
+            els.push({ type: 'R', value: 1, p: [m, P(to)] });
+            return { type: 'AC', mains: true, amp: s.power ? p.value * Math.SQRT2 : 0, freq: MAINS, offset: 0, wave: 'sine', p: [P(from), m], outV: true };
+          };
+          els.push(half(h[2], h[1]));
+          e = half(h[1], h[0]);
+          break;
+        }
         case 'NPN': case 'PNP': e = { type: p.type, beta: 150, p: [P(h[1])], terms: [P(h[1]), P(h[0]), P(h[2])] }; break; // holes: C, B, E
         case 'BD139': e = { type: 'NPN', beta: 100, m: BD139, p: [P(h[2])], terms: [P(h[2]), P(h[1]), P(h[0])] }; break; // holes: E, C, B
         case 'IRF540': e = { type: 'NMOS', k: 2, vt: 3, p: [P(h[0])], terms: [P(h[0]), P(h[1]), P(h[2])] }; break; // holes: G, D, S
@@ -380,16 +402,10 @@ export class AnalogTrainer {
           break;
         }
         case 'LM7805': {
-          const out = { type: 'V', value: 0, p: [P(h[1]), P(h[2])], outV: true };
-          const draw = { type: 'I', value: 0, p: [P(h[0]), P(h[1])] };
-          els.push(draw);
-          const V = (hole) => c.voltageAt(P(hole)) ?? 0;
-          behaviors.push(() => {
-            out.value = Math.max(0, Math.min(5, V(h[0]) - V(h[1]) - 2));
-            draw.value = Math.max(0, out.cur ?? 0) + 0.005;
-            return false;
-          });
-          e = out;
+          const [IN, G, OUT] = h.map(P);
+          // the output follows the input less 2 V up to 5 V; the input carries the load current and 5 mA of its own
+          e = { type: 'FN', volts: true, nonlinear: true, outV: true, sense: [], p: [G, OUT], terms: [G, OUT, IN, G], f: ([v]) => (v >= 7 ? [-5, [0]] : v > 2 ? [2 - v, [-1]] : [0, [0]]) };
+          els.push({ type: 'FN', nonlinear: true, sense: [e], p: [IN, G], terms: [IN, G, IN, G], f: ([v, i]) => [Math.max(0, i) + 0.0025 * Math.max(0, Math.min(2, v)), [v > 0 && v < 2 ? 0.0025 : 0, i > 0 ? 1 : 0]] });
           break;
         }
         case 'OA': {
@@ -421,7 +437,7 @@ export class AnalogTrainer {
   syncSettings() {
     const s = this.settings;
     for (const e of this.circuit.els) {
-      if (e.type === 'AC') Object.assign(e, { amp: s.fg.amp, freq: s.fg.freq, offset: s.fg.offset, wave: s.fg.wave });
+      if (e.type === 'AC' && !e.mains) Object.assign(e, { amp: s.fg.amp, freq: s.fg.freq, offset: s.fg.offset, wave: s.fg.wave });
     }
     // DC sources and pot are cheap to rebuild
   }
@@ -482,12 +498,13 @@ export class AnalogTrainer {
       if (!st) continue;
       if (p.type === 'R' && st.V != null && Math.abs(st.V * st.I) > 0.25) out.push({ level: 'warn', text: `${p.ref} (${partLabel(p)}) dissipates ${(Math.abs(st.V * st.I)).toFixed(2)} W, more than a ¼ W resistor can handle. It would get hot.` });
       if (p.type === 'LED' && st.I > 0.03) out.push({ level: 'bad', text: `${p.ref} carries ${(st.I * 1000).toFixed(0)} mA. An LED burns out above about 30 mA; add or increase its series resistor.` });
+      if ((p.type === 'BAT' || p.type === 'XFMR') && Math.abs(st.I) > 1.5) out.push({ level: 'bad', text: `${p.ref} (${partLabel(p)}) delivers ${Math.abs(st.I).toFixed(1)} A, which is close to a short circuit. Look for a wire or a part that joins its leads.` });
       if (p.type === 'CE' && st.V < -0.5) out.push({ level: 'bad', text: `${p.ref} is an electrolytic capacitor connected the wrong way round. The + lead must be at the higher voltage.` });
     }
     for (const p of this.parts) {
       partHoles(p).forEach((h, i) => {
         if (p.type === 'OA' && ![1, 2, 3, 5, 6].includes(i)) return; // only pins 2, 3, 4, 6, 7 matter
-        if (p.type === 'LM358' || p.type === 'NE555') return; // unused sections and pins are normal
+        if (p.type === 'LM358' || p.type === 'NE555' || (p.type === 'XFMR' && i === 1)) return; // unused sections, pins and centre taps are normal
         if ((this.usage.get(this.nodeRoot(h)) || 0) <= 1) out.push({ level: 'info', text: `${p.ref} ${p.type === 'OA' ? 'pin ' + (i + 1) : 'lead ' + (i + 1)} is not connected to anything else.` });
       });
     }
@@ -501,7 +518,7 @@ export function fingerprint(trainer, duration) {
   const c = trainer.circuit;
   const steps = Math.max(1, Math.round(duration / c.dt));
   const acc = new Map(trainer.parts.map(p => [p.id, { vmax: 0, imax: 0, vsum: 0, n: 0 }]));
-  const meter = { dmm: [], a1: [], a2: [] };
+  const meter = { dmm: [], a1: [], a2: [], ch2: [] };
   for (let i = 0; i < steps; i++) {
     if (!c.step()) break;
     if (i < steps / 3) continue; // let transients settle a little
@@ -509,16 +526,16 @@ export function fingerprint(trainer, duration) {
       const st = trainer.partState(p);
       if (!st) continue;
       const a = acc.get(p.id);
-      const v = st.V ?? 0, cur = st.I ?? 0;
+      const v = st.V ?? trainer.voltage(p.holes[0]) - trainer.voltage(p.holes[2]), cur = st.I ?? 0; // a transistor: first to last leg
       a.vmax = Math.max(a.vmax, Math.abs(v)); a.imax = Math.max(a.imax, Math.abs(cur)); a.vsum += Math.abs(v); a.n++;
     }
     const r = trainer.readings();
-    for (const k of ['dmm', 'a1', 'a2']) if (r[k] != null) meter[k].push(r[k]);
+    for (const k of Object.keys(meter)) if (r[k] != null) meter[k].push(r[k]);
   }
   const avg = (arr) => (arr.length ? arr.reduce((s, x) => s + x, 0) / arr.length : null);
   return {
     parts: trainer.parts.map(p => { const a = acc.get(p.id); return { ref: p.ref, type: p.type, key: partKey(p), label: partLabel(p), vmax: a.vmax, imax: a.imax, vavg: a.n ? a.vsum / a.n : 0 }; }),
-    meters: { dmm: avg(meter.dmm), a1: avg(meter.a1), a2: avg(meter.a2) },
+    meters: { dmm: avg(meter.dmm), a1: avg(meter.a1), a2: avg(meter.a2), ch2: avg(meter.ch2) },
   };
 }
 export function partKey(p) {

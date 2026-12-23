@@ -8,6 +8,13 @@ const one = (type, x, y, props = {}) => ({ type, p: [[x * G, y * G]], ...props }
 const W = (x1, y1, x2, y2) => two('wire', x1, y1, x2, y2);
 const preset = (id) => PRESETS.find(p => p.id === id).els;
 
+// mains transformer with its corner at (x, y): T1 at (x + 5, y), the tap h lower, T2 at 2h
+const XF = (x, y, volts, h = 4) => [
+  two('AC', x, y + 2 * h, x, y, { wave: 'sine', label: '230 V' }), W(x, y, x + 3, y), W(x, y + 2 * h, x + 3, y + 2 * h), two('L', x + 3, y, x + 3, y + 2 * h, { label: ' ' }),
+  W(x + 3.85, y + h - 1.4, x + 3.85, y + h + 1.4), W(x + 4.15, y + h - 1.4, x + 4.15, y + h + 1.4),
+  two('L', x + 5, y + h, x + 5, y, { label: 'T1 ' + volts + ' V' }), two('L', x + 5, y + 2 * h, x + 5, y + h, { label: 'T2 ' + volts + ' V' }),
+];
+
 // ---- breadboard helpers
 const R = (a, b, value) => ({ type: 'R', holes: [a, b], value });
 const C = (a, b, value) => ({ type: 'C', holes: [a, b], value });
@@ -17,6 +24,8 @@ const D = (anode, cathode) => ({ type: 'D', holes: [anode, cathode] });
 const LED = (anode, cathode, color = 'red') => ({ type: 'LED', holes: [anode, cathode], color });
 const Z = (anode, cathode, vz) => ({ type: 'Z', holes: [anode, cathode], value: vz });
 const NPN = (row, baseCol) => ({ type: 'NPN', holes: [row + (baseCol - 1), row + baseCol, row + (baseCol + 1)] }); // C B E
+const BAT = (plus, minus, value) => ({ type: 'BAT', holes: [plus, minus], value });
+const XFMR = (row, tapCol, value) => ({ type: 'XFMR', holes: [row + (tapCol - 1), row + tapCol, row + (tapCol + 1)], value }); // T1 CT T2
 const OA = (col) => ({ type: 'OA', col: col - 1 }); // col = breadboard column of pin 1
 const w = (a, b) => ({ a, b });
 
@@ -114,7 +123,7 @@ export const AEXPERIMENTS = [
     id: 'rc-charge', group: 'RC and RLC', title: 'RC charging and discharging',
     aim: 'Observe the exponential charge and discharge of a capacitor and measure the time constant τ = RC.',
     theory: '<p>With 10 kΩ and 10 µF, τ = 0.1 s. Close S1 and CH1 (the capacitor) rises to 63 % of 5 V after one τ. Open S1 and close S2 to discharge it through the second 10 kΩ.</p>',
-    settings: { var1: 5, s1: false, s2: false }, window: 0.8, controls: ['var1', 's1', 's2'], scope: true,
+    settings: { var1: 5, s1: false, s2: false }, check: { s1: true }, window: 0.8, controls: ['var1', 's1', 's2'], scope: true,
     parts: [R('b12', 'b18', 10000), CE('c18', 'tn19', 10e-6), R('d18', 'd24', 10000)],
     wires: [...RAILS_TOP, w('tp8', 's1a'), w('s1b', 'a12'), w('a24', 's2a'), w('s2b', 'tn25'), w('ch1', 'e18'), w('ch2', 'c12')],
     schematic: preset('rc-charge'),
@@ -141,6 +150,36 @@ export const AEXPERIMENTS = [
     expect: 'At 1 kHz CH2 is about 0.7 of CH1 and leads it.',
   },
   {
+    id: 'rc-pulse', group: 'RC and RLC', title: 'RC circuit with a pulse input',
+    aim: 'Read the capacitor voltage at set times after each edge of a pulse and compare it with the charging and discharging equations.',
+    theory: '<p>With R = 1 kΩ and C = 1 µF, τ = RC = 1 ms. After a rising edge the capacitor follows v = 5(1 − e<sup>−t/τ</sup>), after a falling edge v = 5e<sup>−t/τ</sup>. The pulse stays at each level for 5 ms = 5τ, so the capacitor gets within 1 % of the final value.</p><p>Raise the frequency and there is no time to finish: CH2 turns into a small triangle around the average, 2.5 V. Set the generator to sine and the output settles to a sine of amplitude Vm / √(1 + (ωRC)²) that lags by tan<sup>−1</sup>(ωRC).</p>',
+    settings: { fg: { wave: 'square', freq: 100, amp: 2.5, offset: 2.5 } }, window: 0.02, controls: ['fg'], scope: true,
+    parts: [R('b8', 'b14', 1000), C('c14', 'tn15', 1e-6)],
+    wires: [w('g3', 'tn3'), w('fg', 'a8'), w('ch1', 'd8'), w('ch2', 'd14')],
+    schematic: [two('AC', 4, 14, 4, 4, { amp: 5, freq: 100, wave: 'square', label: 'FG' }), W(4, 4, 8, 4), two('R', 8, 4, 14, 4, { value: 1000 }), two('C', 14, 4, 14, 14, { value: 1e-6 }), W(14, 14, 4, 14), one('GND', 4, 14)],
+    expect: 'After a rising edge CH2 is at 3.17 V at 1 ms, 4.33 V at 2 ms and 4.75 V at 3 ms. After a falling edge it is at 1.83 V at 1 ms.',
+  },
+  {
+    id: 'band-pass', group: 'RC and RLC', title: 'RC band-pass filter',
+    aim: 'Join a high-pass and a low-pass stage and find the lower cut-off, upper cut-off, centre frequency and bandwidth.',
+    theory: '<p>The first stage (1 µF, 1 kΩ) blocks low frequencies: fL = 1 / (2πR1C1) = 159 Hz. The second (10 kΩ, 1 nF) blocks high ones: fH = 1 / (2πR2C2) = 15.9 kHz. The centre is f0 = √(fL · fH) = 1.59 kHz and the bandwidth fH − fL = 15.8 kHz.</p><p>R2 is ten times R1, so the second stage hardly loads the first. The cut-offs are where the output falls to 70.7 % of its largest value. To see the whole curve, unlock the board and open Analyse, then Bode plot.</p>',
+    settings: { fg: { wave: 'sine', freq: 1590, amp: 5, offset: 0 } }, window: 0.0025, controls: ['fg'], scope: true,
+    parts: [C('b8', 'b14', 1e-6), R('c14', 'tn15', 1000), R('d14', 'd20', 10000), C('c20', 'tn21', 1e-9)],
+    wires: [w('g3', 'tn3'), w('fg', 'a8'), w('ch1', 'd8'), w('ch2', 'e20')],
+    schematic: [two('AC', 4, 14, 4, 4, { amp: 5, freq: 1590, wave: 'sine', label: 'FG' }), W(4, 4, 7, 4), two('C', 7, 4, 12, 4, { value: 1e-6, label: 'C1' }), two('R', 12, 4, 12, 14, { value: 1000, label: 'R1' }), two('R', 12, 4, 19, 4, { value: 10000, label: 'R2' }), two('C', 19, 4, 19, 14, { value: 1e-9, label: 'C2' }), W(4, 14, 12, 14), W(12, 14, 19, 14), one('GND', 4, 14)],
+    expect: 'At 1.59 kHz CH2 is 4.95 V, almost the full input. It falls to 70.7 % (3.5 V) near 157 Hz and near 16.1 kHz.',
+  },
+  {
+    id: 'band-stop', group: 'RC and RLC', title: 'LC band-stop filter',
+    aim: 'Remove a narrow band of frequencies with a series LC branch and measure its two cut-offs.',
+    theory: '<p>At f0 = 1 / (2π√LC) = 1.59 kHz the inductor and capacitor cancel, so the branch is a short circuit and nothing reaches the output. Far below and far above f0 the branch is almost open and the output equals the input.</p><p>The bandwidth is R / (2πL) = 1.59 kHz. The cut-offs are fL = 984 Hz and fH = 2.58 kHz, and fL · fH = f0².</p>',
+    settings: { fg: { wave: 'sine', freq: 984, amp: 5, offset: 0 } }, window: 0.004, controls: ['fg'], scope: true,
+    parts: [R('b8', 'b14', 1000), L('c14', 'c20', 100e-3), C('b20', 'tn21', 100e-9)],
+    wires: [w('g3', 'tn3'), w('fg', 'a8'), w('ch1', 'd8'), w('ch2', 'd14')],
+    schematic: [two('AC', 4, 14, 4, 4, { amp: 5, freq: 984, wave: 'sine', label: 'FG' }), W(4, 4, 8, 4), two('R', 8, 4, 14, 4, { value: 1000 }), two('L', 14, 4, 14, 9, { value: 100e-3 }), two('C', 14, 9, 14, 14, { value: 100e-9 }), W(14, 14, 4, 14), one('GND', 4, 14)],
+    expect: 'At 984 Hz CH2 is 3.53 V, 70.7 % of the input. At 1.59 kHz it is almost zero, and at 2.58 kHz it is back at 3.53 V.',
+  },
+  {
     id: 'rlc', group: 'RC and RLC', title: 'Series RLC response',
     aim: 'Observe under-damped ringing in a series RLC circuit and relate it to f0 and damping.',
     theory: '<p>f0 = 1 / (2π√LC) ≈ 1.6 kHz with 10 mH and 1 µF. With only 22 Ω the circuit is under-damped, so the capacitor voltage (CH2) rings after each edge of the square wave. Critical damping needs R = 2√(L/C) = 200 Ω.</p>',
@@ -162,14 +201,44 @@ export const AEXPERIMENTS = [
     expect: 'At 3 V the diode drops about 0.69 V and about 10.5 mA flows.',
   },
   {
+    id: 'zener-vi', group: 'Diodes', title: 'Zener breakdown characteristic',
+    aim: 'Plot the reverse V–I curve of a 5.1 V Zener diode and find its breakdown voltage and dynamic resistance.',
+    theory: '<p>The Zener is connected backwards, cathode to the positive side. Below breakdown almost no current flows. Near 5.1 V the current rises steeply while the voltage hardly changes; that is the region a regulator uses.</p><p>Step VAR 1 from 0 to 15 V, record the multimeter (Vz) and A1 (Iz), and plot. The dynamic resistance is the change in Vz divided by the change in Iz on the steep part. Turn the diode around and it behaves like an ordinary silicon diode, about 0.7 V.</p>',
+    settings: { var1: 10 }, window: DC, controls: ['var1'], plot: ['dmm', 'a1'], record: ['var1', 'dmm', 'a1'],
+    parts: [R('b8', 'b13', 470), Z('tn19', 'b18', 5.1)],
+    wires: [...RAILS_TOP, w('tp8', 'a8'), w('a13', 'a1in'), w('a1out', 'a18'), w('dmmV', 'c18'), w('dmmC', 'tn21')],
+    schematic: [two('V', 3, 12, 3, 4, { value: 10, label: 'VAR 1' }), W(3, 4, 5, 4), two('R', 5, 4, 10, 4, { value: 470 }), two('AM', 10, 4, 14, 4, { label: 'A1' }), two('Z', 14, 12, 14, 4, { vz: 5.1 }), W(14, 12, 3, 12), one('GND', 3, 12)],
+    expect: 'At VAR 1 = 10 V the multimeter reads 5.10 V and A1 10.4 mA; at 15 V, 5.14 V and 21 mA. The dynamic resistance is about 3.6 Ω.',
+  },
+  {
     id: 'half-wave', group: 'Diodes', title: 'Half-wave rectifier with filter',
     aim: 'Rectify a sine wave and see how a reservoir capacitor smooths the output.',
     theory: '<p>The diode conducts only on positive half-cycles. Close S1 to add 100 µF across the 1 kΩ load; the output (CH2) becomes DC with a ripple of roughly I / (fC).</p>',
-    settings: { fg: { wave: 'sine', freq: 50, amp: 12, offset: 0 }, s1: false }, window: 0.06, controls: ['fg', 's1'], scope: true,
+    settings: { fg: { wave: 'sine', freq: 50, amp: 12, offset: 0 }, s1: false }, check: { s1: true }, window: 0.06, controls: ['fg', 's1'], scope: true,
     parts: [D('b8', 'b13'), R('c13', 'tn14', 1000), CE('b19', 'tn20', 100e-6)],
     wires: [w('g3', 'tn3'), w('fg', 'a8'), w('d13', 's1a'), w('s1b', 'a19'), w('ch1', 'e8'), w('ch2', 'e13')],
     schematic: preset('half-wave'),
     expect: 'Without the capacitor CH2 shows half sine pulses peaking near 11.3 V.',
+  },
+  {
+    id: 'centre-tap', group: 'Diodes', title: 'Centre-tap full-wave rectifier',
+    aim: 'Use both half-cycles with two diodes and a centre-tapped transformer, with and without a filter capacitor.',
+    theory: '<p>The centre tap is ground, so the two ends of the winding are always opposite. When T1 is positive D1 conducts, when T2 is positive D2 does, and both send current the same way through the load. Only one diode is in the path, so the peak is 9√2 − 0.7 = 12 V, and the average without a capacitor is about 2Vp / π.</p><p>The ripple frequency is 100 Hz, twice the mains. Close S1 to add 100 µF: the ripple becomes about I / (2fC). Each diode must stand twice the peak in reverse.</p>',
+    settings: { s1: false }, check: { s1: true }, window: 0.06, controls: ['s1'], scope: true, record: ['dmm'],
+    parts: [XFMR('e', 4, 9), D('c12', 'c20'), D('d16', 'd20'), R('b24', 'tn25', 1000), CE('b30', 'tn31', 100e-6)],
+    wires: [w('g3', 'tn3'), w('a4', 'tn5'), w('a3', 'a12'), w('a5', 'a16'), w('e20', 'e24'), w('a24', 's1a'), w('s1b', 'a30'), w('ch1', 'b12'), w('ch2', 'd24'), w('dmmV', 'c24'), w('dmmC', 'tn22')],
+    schematic: [...XF(0, 2, 9), W(5, 6, 7, 6), one('GND', 7, 6), W(5, 2, 8, 2), two('D', 8, 2, 12, 2, { label: 'D1' }), W(5, 10, 8, 10), two('D', 8, 10, 12, 10, { label: 'D2' }), W(12, 10, 14, 10), W(14, 10, 14, 2), W(12, 2, 14, 2), W(14, 2, 18, 2), two('R', 18, 2, 18, 12, { value: 1000 }), W(18, 2, 22, 2), two('SW', 22, 2, 22, 6, { label: 'S1' }), two('C', 22, 6, 22, 12, { value: 100e-6 }), W(22, 12, 18, 12), one('GND', 18, 12)],
+    expect: 'With S1 open CH2 is a row of half sines, 12 V peak, and the multimeter reads 7.4 V. With S1 closed CH2 ripples between 11 V and 12 V and the multimeter reads 11.5 V.',
+  },
+  {
+    id: 'bridge', group: 'Diodes', title: 'Full-wave bridge rectifier',
+    aim: 'Rectify both half-cycles with four diodes and measure the DC output with and without a filter capacitor.',
+    theory: '<p>T1 to T2 is 12 V rms, so Vm = 17 V. In each half-cycle two diodes conduct and the output peak is Vm − 2 × 0.7 V. Without a capacitor the average is about 2(Vm − 1.4) / π. An ideal bridge has a ripple factor of 0.48 and an efficiency of 81 %. Each diode stands only Vm in reverse, half of what the centre-tap circuit asks.</p><p>Close S1 to add 100 µF. The output stays near the peak and the ripple is about I / (2fC). The winding has no ground of its own. If you ground T2 as well, one diode is shorted, so put CH2 on the load only and read the input with the AC voltmeter.</p>',
+    settings: { s1: false, acv: 15 }, check: { s1: true }, window: 0.06, controls: ['s1'], scope: true, record: ['acv', 'dmm'],
+    parts: [XFMR('e', 4, 6), D('c12', 'c20'), D('d16', 'd20'), D('tn13', 'b12'), D('tn17', 'b16'), R('b24', 'tn25', 1000), CE('b30', 'tn31', 100e-6)],
+    wires: [w('g3', 'tn3'), w('a3', 'a12'), w('a5', 'a16'), w('e20', 'e24'), w('a24', 's1a'), w('s1b', 'a30'), w('ch2', 'd24'), w('dmmV', 'c24'), w('dmmC', 'tn22'), w('acvA', 'b3'), w('acvB', 'b5')],
+    schematic: [...XF(0, 2, 6, 5), W(5, 2, 13, 2), W(5, 12, 13, 12), two('D', 13, 2, 17, 7), two('D', 13, 12, 17, 7), two('D', 9, 7, 13, 2), two('D', 9, 7, 13, 12), W(17, 7, 21, 7), two('R', 21, 7, 21, 16, { value: 1000 }), W(21, 7, 25, 7), two('SW', 25, 7, 25, 11, { label: 'S1' }), two('C', 25, 11, 25, 16, { value: 100e-6 }), W(25, 16, 21, 16), W(21, 16, 9, 16), W(9, 16, 9, 7), one('GND', 9, 16)],
+    expect: 'The AC voltmeter reads 12 V. With S1 open CH2 peaks at 15.5 V and the multimeter reads 9.5 V. With S1 closed the ripple is 1.2 V and the multimeter reads 14.8 V.',
   },
   {
     id: 'clipper', group: 'Diodes', title: 'Diode clipper',
@@ -180,6 +249,36 @@ export const AEXPERIMENTS = [
     wires: [w('g3', 'tn3'), w('fg', 'a8'), w('ch1', 'd8'), w('ch2', 'd14')],
     schematic: [two('AC', 4, 14, 4, 4, { amp: 5, freq: 1000, offset: 0, wave: 'sine', label: 'FG' }), W(4, 4, 8, 4), two('R', 8, 4, 14, 4, { value: 1000 }), two('D', 14, 4, 14, 14), W(14, 14, 4, 14), one('GND', 4, 14)],
     expect: 'CH2 follows the negative half but flattens at about +0.65 V.',
+  },
+  {
+    id: 'clipper-series', group: 'Diodes', title: 'Series clipper with bias',
+    aim: 'Cut off everything below a chosen level with a diode and a battery in series with the signal.',
+    theory: '<p>The diode conducts only when the input is above the battery and its own drop, 3 V + 0.7 V. Then the output is vin − 3.7 V; the rest of the time no current flows and the load holds the output at 0 V.</p><p>The other series clippers use the same three parts. Turn the battery around and it helps the diode: the output is vin + 2.3 V. Turn the diode around and the positive half is removed instead. Take the battery out and the level is the diode drop alone.</p>',
+    settings: { fg: { wave: 'sine', freq: 50, amp: 10, offset: 0 } }, window: 0.06, controls: ['fg'], scope: true,
+    parts: [BAT('b8', 'b14', 3), D('c14', 'c20'), R('b20', 'tn21', 1000)],
+    wires: [w('g3', 'tn3'), w('fg', 'a8'), w('ch1', 'd8'), w('ch2', 'd20')],
+    schematic: [two('AC', 4, 14, 4, 4, { amp: 10, freq: 50, wave: 'sine', label: 'FG' }), W(4, 4, 7, 4), two('V', 11, 4, 7, 4, { value: 3 }), two('D', 11, 4, 16, 4), two('R', 16, 4, 16, 14, { value: 1000 }), W(16, 14, 4, 14), one('GND', 4, 14)],
+    expect: 'CH2 shows only the tops of the wave, up to 6.3 V. While the input is below about 3.7 V it stays at 0 V.',
+  },
+  {
+    id: 'clipper-bias', group: 'Diodes', title: 'Parallel clipper with two bias levels',
+    aim: 'Limit a waveform to different positive and negative levels, one side at a time and then both.',
+    theory: '<p>D1 conducts when the output goes above VAR 1 + 0.7 V and holds it there. D2 conducts when the output goes below −(6 + 0.7) V, because the battery holds its anode at −6 V. In both cases the 1 kΩ resistor drops the rest.</p><p>Close S1 only for a positive clipper, S2 only for a negative one, both for a dual clipper. Turn VAR 1 down to 0 V and the positive level is the diode drop alone. A real bench supply cannot take current in, so put a 470 Ω resistor across VAR 1 in the lab.</p>',
+    settings: { var1: 4, fg: { wave: 'sine', freq: 50, amp: 10, offset: 0 }, s1: true, s2: true }, window: 0.06, controls: ['var1', 'fg', 's1', 's2'], scope: true,
+    parts: [R('b8', 'b14', 1000), D('b20', 'b26'), D('b38', 'b32'), BAT('tn40', 'a38', 6)],
+    wires: [...RAILS_TOP, w('fg', 'a8'), w('c14', 's1a'), w('s1b', 'a20'), w('a26', 'tp27'), w('d14', 's2a'), w('s2b', 'a32'), w('ch1', 'd8'), w('ch2', 'e14')],
+    schematic: [two('AC', 2, 14, 2, 4, { amp: 10, freq: 50, wave: 'sine', label: 'FG' }), W(2, 4, 5, 4), two('R', 5, 4, 10, 4, { value: 1000 }), W(10, 4, 14, 4), two('SW', 14, 4, 14, 7, { label: 'S1' }), two('D', 14, 7, 14, 10, { label: 'D1' }), two('V', 14, 14, 14, 10, { value: 4, label: 'VAR 1' }), W(14, 4, 21, 4), two('SW', 21, 4, 21, 7, { label: 'S2' }), two('D', 21, 10, 21, 7, { label: 'D2' }), two('V', 21, 10, 21, 14, { value: 6 }), W(21, 14, 14, 14), W(14, 14, 2, 14), one('GND', 2, 14)],
+    expect: 'With both switches closed CH2 is cut at +4.7 V and −6.6 V. With only S1 closed the negative half is untouched.',
+  },
+  {
+    id: 'clamper', group: 'Diodes', title: 'Positive and negative clamper',
+    aim: 'Move a whole waveform up or down without changing its shape, and set the level with a bias voltage.',
+    theory: '<p>With S1 closed the diode charges the capacitor on the first negative half-cycle. After that the capacitor acts as a small battery in series with the signal, so the whole wave sits above VAR 1 − 0.7 V. The peak-to-peak value stays the same.</p><p>S2 has the diode the other way round: the wave hangs below VAR 1 + 0.7 V. RC = 0.1 s is a hundred periods, so the capacitor hardly discharges between peaks. Use one switch at a time; with both closed the output is only held near VAR 1. Raise VAR 1 from 0 V to add bias.</p>',
+    settings: { var1: 0, fg: { wave: 'sine', freq: 1000, amp: 5, offset: 0 }, s1: true, s2: false }, check: { s2: true }, window: 0.004, controls: ['var1', 'fg', 's1', 's2'], scope: true,
+    parts: [C('b8', 'b14', 1e-6), R('c14', 'tn15', 100000), D('b26', 'b20'), D('b32', 'b38')],
+    wires: [...RAILS_TOP, w('fg', 'a8'), w('d14', 's1a'), w('s1b', 'a20'), w('a26', 'tp27'), w('e14', 's2a'), w('s2b', 'a32'), w('a38', 'tp39'), w('ch1', 'd8'), w('ch2', 'a14')],
+    schematic: [two('AC', 2, 14, 2, 4, { amp: 5, freq: 1000, wave: 'sine', label: 'FG' }), W(2, 4, 5, 4), two('C', 5, 4, 10, 4, { value: 1e-6 }), two('R', 10, 4, 10, 14, { value: 100000 }), W(10, 4, 16, 4), two('SW', 16, 4, 16, 7, { label: 'S1' }), two('D', 16, 10, 16, 7), W(16, 4, 22, 4), two('SW', 22, 4, 22, 7, { label: 'S2' }), two('D', 22, 7, 22, 10), W(16, 10, 19, 10), W(19, 10, 22, 10), two('V', 19, 14, 19, 10, { value: 0, label: 'VAR 1' }), W(19, 14, 10, 14), W(10, 14, 2, 14), one('GND', 2, 14)],
+    expect: 'With S1 closed CH2 runs from −0.6 V to +9.4 V; with S2 instead, from −9.4 V to +0.6 V. With S1 and VAR 1 = 3 V it runs from 2.4 V to 12.4 V.',
   },
   {
     id: 'zener', group: 'Diodes', title: 'Zener voltage regulator',
@@ -213,6 +312,36 @@ export const AEXPERIMENTS = [
     expect: 'The multimeter (VCE) reads about 0.1 V with S1 closed and the full supply with S1 open.',
   },
   {
+    id: 'bjt-ce', group: 'Transistors', title: 'BJT characteristics: common emitter',
+    aim: 'Measure the input curve (IB against VBE) and the output curves (IC against VCE) of a BC547, then find β.',
+    theory: '<p><b>Input curve:</b> hold VAR 2 (VCE) at 5 V, step VAR 1 from 0 to 15 V and plot A1 (IB) against the multimeter (VBE). It looks like a diode curve.</p><p><b>Output curves:</b> set VAR 1 for a base current, then step VAR 2 from 0 to 10 V and plot A2 (IC) against VAR 2. Below about 0.2 V the transistor is saturated; above it IC is nearly flat and equal to βIB. Repeat with other base currents to get the family. The small slope is the Early effect: the output resistance is ΔVCE / ΔIC.</p><p>For the whole family at once, unlock the board and open Analyse, then Curve tracer.</p>',
+    settings: { var1: 5.7, var2: 5 }, window: DC, controls: ['var1', 'var2'], plot: ['var2', 'a2'], record: ['var1', 'var2', 'dmm', 'a1', 'a2'],
+    parts: [NPN('c', 31), R('b20', 'b26', 100000)],
+    wires: [...RAILS_TOP, w('tp20', 'a20'), w('a26', 'a1in'), w('a1out', 'a31'), w('a32', 'tn33'), w('var2', 'a2in'), w('a2out', 'a30'), w('dmmV', 'e31'), w('dmmC', 'tn35')],
+    schematic: [two('V', 2, 15, 2, 8, { value: 5.7, label: 'VAR 1' }), W(2, 8, 4, 8), two('R', 4, 8, 8, 8, { value: 100000 }), two('AM', 8, 8, 12, 8, { label: 'A1' }), two('VM', 12, 15, 12, 8, { label: 'DMM' }), W(12, 8, 15, 8), one('NPN', 15, 8), W(17, 10, 17, 15), W(17, 6, 17, 3), two('AM', 22, 3, 17, 3, { label: 'A2' }), W(22, 3, 24, 3), two('V', 24, 15, 24, 3, { value: 5, label: 'VAR 2' }), W(2, 15, 12, 15), W(12, 15, 17, 15), W(17, 15, 24, 15), one('GND', 2, 15)],
+    expect: 'A1 reads 0.050 mA, A2 7.5 mA and the multimeter 0.69 V, so β = 150. With VAR 2 at 10 V, A2 is 8.0 mA.',
+  },
+  {
+    id: 'bjt-cb', group: 'Transistors', title: 'BJT characteristics: common base',
+    aim: 'Measure the input curve (IE against VBE) and the output curves (IC against VCB) with the base grounded, then find α.',
+    theory: '<p>The current source pulls IE out of the emitter. <b>Input curve:</b> hold VAR 2 (VCB) at 5 V, step the source from 0 to 10 mA and plot A1 (IE) against the multimeter (VBE).</p><p><b>Output curves:</b> hold IE and step VAR 2 from 0 to 10 V. The lines are almost perfectly flat, so the output resistance is very high, and IC already has its full value at VCB = 0. α = IC / IE is just under 1, and β = α / (1 − α).</p>',
+    settings: { cc: 0.005, var2: 5 }, window: DC, controls: ['cc', 'var2'], plot: ['var2', 'a2'], record: ['cc', 'var2', 'dmm', 'a1', 'a2'],
+    parts: [NPN('c', 31)],
+    wires: [w('g1', 'tn3'), w('a31', 'tn31'), w('a32', 'a1in'), w('a1out', 'ccn'), w('ccp', 'tn34'), w('var2', 'a2in'), w('a2out', 'a30'), w('dmmV', 'e31'), w('dmmC', 'e32')],
+    schematic: [W(5, 8, 9, 8), W(9, 8, 13, 8), one('NPN', 13, 8), W(5, 8, 5, 18), two('VM', 9, 11, 9, 8, { label: 'DMM' }), W(9, 11, 15, 11), W(15, 10, 15, 11), two('AM', 15, 11, 15, 14, { label: 'A1' }), two('I', 15, 14, 15, 18, { value: 0.005 }), W(15, 6, 15, 3), two('AM', 20, 3, 15, 3, { label: 'A2' }), W(20, 3, 22, 3), two('V', 22, 18, 22, 3, { value: 5, label: 'VAR 2' }), W(5, 18, 15, 18), W(15, 18, 22, 18), one('GND', 5, 18)],
+    expect: 'A1 reads 5.00 mA, A2 4.97 mA and the multimeter 0.68 V, so α = 0.994. From VCB = 0 to 10 V, A2 changes by less than 0.01 mA.',
+  },
+  {
+    id: 'bjt-cc', group: 'Transistors', title: 'BJT characteristics: common collector',
+    aim: 'Measure the input curve (IB against VCB) and the output curves (IE against VCE) with the output taken from the emitter.',
+    theory: '<p><b>Output curves:</b> set VAR 1 for a base current, step VAR 2 (VCE) from 0 to 10 V and plot A2 (IE) against VAR 2. They look like the common-emitter curves because IE = IC + IB. The current gain is γ = IE / IB = β + 1, the largest of the three connections.</p><p><b>Input curve:</b> hold VAR 2 and step VAR 1. The multimeter reads VCB = VCE − VBE, so with VCE fixed it falls slightly as IB rises.</p>',
+    settings: { var1: 5.7, var2: 5 }, window: DC, controls: ['var1', 'var2'], plot: ['var2', 'a2'], record: ['var1', 'var2', 'dmm', 'a1', 'a2'],
+    parts: [NPN('c', 31), R('b20', 'b26', 100000)],
+    wires: [...RAILS_TOP, w('tp20', 'a20'), w('a26', 'a1in'), w('a1out', 'a31'), w('var2', 'a30'), w('a32', 'a2in'), w('a2out', 'tn34'), w('dmmV', 'e30'), w('dmmC', 'e31')],
+    schematic: [two('V', 2, 16, 2, 8, { value: 5.7, label: 'VAR 1' }), W(2, 8, 4, 8), two('R', 4, 8, 8, 8, { value: 100000 }), two('AM', 8, 8, 12, 8, { label: 'A1' }), two('VM', 12, 8, 12, 3, { label: 'DMM' }), W(12, 3, 17, 3), W(12, 8, 15, 8), one('NPN', 15, 8), W(17, 6, 17, 3), W(17, 3, 23, 3), two('V', 23, 16, 23, 3, { value: 5, label: 'VAR 2' }), two('AM', 17, 10, 17, 16, { label: 'A2' }), W(2, 16, 17, 16), W(17, 16, 23, 16), one('GND', 2, 16)],
+    expect: 'A1 reads 0.050 mA, A2 7.58 mA and the multimeter 4.31 V, so γ = 151.',
+  },
+  {
     id: 'ce-amp', group: 'Transistors', title: 'Common-emitter amplifier',
     aim: 'Bias a BJT with a voltage divider and measure its small-signal voltage gain.',
     theory: '<p>R1 and R2 set the base near 2.1 V, so about 1.4 mA flows in the emitter. The bypass capacitor shorts RE for the signal, giving a gain of roughly −(RC ∥ RL) / re with re = 25 mV / IE. The output (CH2) is an inverted, much larger copy of the 10 mV input (CH1).</p>',
@@ -221,6 +350,26 @@ export const AEXPERIMENTS = [
     wires: [...RAILS_TOP, w('fg', 'a24'), w('ch1', 'e24'), w('ch2', 'e40')],
     schematic: preset('ce-amp'),
     expect: 'CH2 swings about ±1.5 V, inverted, for a ±10 mV input.',
+  },
+  {
+    id: 'ce-design', group: 'Transistors', title: 'Common-emitter amplifier design',
+    aim: 'Check a voltage-divider design for a 12 V supply and a 10 kΩ load: the operating point, the gain and the effect of the bypass capacitor.',
+    theory: '<p>RC = RL / 10 = 1 kΩ, so the load hardly matters. Half the supply across RC gives IC = 6 mA. RE = 560 Ω sets VE near 3.3 V, and the divider 13 kΩ and 6.8 kΩ holds the base about 0.6 V above that. The multimeter reads the collector voltage VC.</p><p>With S1 open the gain is about −(RC ∥ RL) / RE = −1.6 and depends only on resistors. Close S1 to bypass RE: the gain becomes −(RC ∥ RL) / re, with re = 25 mV / IE, more than a hundred times larger. The coupling and bypass capacitors set the lower cut-off: 44 Hz with S1 open, 580 Hz with S1 closed. The transistor sets the upper one, above 10 MHz here. To see the curve, unlock the board and open Analyse, then Bode plot.</p>',
+    settings: { var1: 12, fg: { wave: 'sine', freq: 2000, amp: 0.005, offset: 0 }, s1: false }, check: { s1: true }, window: 0.0015, controls: ['var1', 'fg', 's1'], scope: true, record: ['var1', 'dmm'],
+    parts: [NPN('c', 31), R('tp31', 'a31', 13000), R('b31', 'tn34', 6800), R('tp28', 'a30', 1000), R('a32', 'tn35', 560), C('d31', 'd24', 1e-6), C('d30', 'd40', 820e-9), R('a40', 'tn41', 10000), CE('b46', 'tn47', 100e-6)],
+    wires: [...RAILS_TOP, w('fg', 'a24'), w('e32', 's1a'), w('s1b', 'a46'), w('ch1', 'e24'), w('ch2', 'e40'), w('dmmV', 'e30'), w('dmmC', 'tn38')],
+    schematic: [two('AC', 2, 20, 2, 11, { amp: 0.005, freq: 2000, wave: 'sine', label: 'FG' }), W(2, 11, 4, 11), two('C', 4, 11, 8, 11, { value: 1e-6 }), W(8, 0, 12, 0), W(12, 0, 24, 0), two('R', 8, 0, 8, 9, { value: 13000 }), W(8, 9, 8, 11), two('R', 8, 11, 8, 20, { value: 6800 }), W(8, 11, 10, 11), one('NPN', 10, 11), two('R', 12, 0, 12, 7, { value: 1000 }), W(12, 7, 12, 9), two('R', 12, 13, 12, 20, { value: 560 }), W(12, 13, 16, 13), two('SW', 16, 13, 16, 16, { label: 'S1' }), two('C', 16, 16, 16, 20, { value: 100e-6 }), two('C', 12, 7, 20, 7, { value: 820e-9 }), two('R', 20, 7, 20, 20, { value: 10000 }), two('V', 24, 20, 24, 0, { value: 12, label: 'VAR 1' }), W(2, 20, 8, 20), W(8, 20, 12, 20), W(12, 20, 16, 20), W(16, 20, 20, 20), W(20, 20, 24, 20), one('GND', 2, 20)],
+    expect: 'The multimeter reads 6.2 V, so IC = 5.8 mA. A ±5 mV input gives ±8 mV on CH2 with S1 open and about ±0.9 V with S1 closed, both inverted.',
+  },
+  {
+    id: 'tuned-amp', group: 'Transistors', title: 'Tuned amplifier (LC collector load)',
+    aim: 'Replace the collector resistor by a parallel L-C-R circuit and show that the amplifier picks out one frequency.',
+    theory: '<p>A parallel LC circuit has its highest impedance at f0 = 1 / (2π√LC) = 50.3 kHz, so that is where the gain −gmZ is largest. Away from f0 either the inductor or the capacitor shorts the collector to the supply and the gain falls.</p><p>The resistor and the transistor’s own output resistance set how sharp the peak is: Q = R / (2πf0L), and the bandwidth is f0 / Q. Move the generator a few kHz either way and watch CH2 shrink, or unlock the board and open Analyse, then Bode plot. A larger R gives more gain and a narrower band.</p>',
+    settings: { var1: 12, fg: { wave: 'sine', freq: 50330, amp: 0.005, offset: 0 } }, window: 1e-4, controls: ['var1', 'fg'], scope: true,
+    parts: [NPN('c', 31), R('tp31', 'a31', 47000), R('b31', 'tn34', 10000), R('a32', 'tn35', 1000), CE('b32', 'tn37', 10e-6), L('tp14', 'a14', 1e-3), C('tp17', 'a17', 10e-9), R('tp20', 'a20', 4700), C('d31', 'd24', 100e-9), C('d30', 'd40', 10e-9), R('a40', 'tn41', 100000)],
+    wires: [...RAILS_TOP, w('b14', 'b17'), w('c17', 'c20'), w('e20', 'e30'), w('fg', 'a24'), w('ch1', 'e24'), w('ch2', 'e40')],
+    schematic: [two('AC', 2, 19, 2, 11, { amp: 0.005, freq: 50330, wave: 'sine', label: 'FG' }), W(2, 11, 4, 11), two('C', 4, 11, 8, 11, { value: 100e-9 }), W(8, 0, 12, 0), W(12, 0, 16, 0), W(16, 0, 20, 0), W(20, 0, 29, 0), two('R', 8, 0, 8, 9, { value: 47000 }), W(8, 9, 8, 11), two('R', 8, 11, 8, 19, { value: 10000 }), W(8, 11, 10, 11), one('NPN', 10, 11), two('L', 12, 0, 12, 7, { value: 1e-3 }), two('C', 16, 0, 16, 7, { value: 10e-9 }), two('R', 20, 0, 20, 7, { value: 4700 }), W(12, 7, 16, 7), W(16, 7, 20, 7), W(12, 7, 12, 9), two('R', 12, 13, 12, 19, { value: 1000 }), W(12, 13, 16, 13), two('C', 16, 13, 16, 19, { value: 10e-6 }), two('C', 20, 7, 25, 7, { value: 10e-9 }), two('R', 25, 7, 25, 19, { value: 100000 }), two('V', 29, 19, 29, 0, { value: 12, label: 'VAR 1' }), W(2, 19, 8, 19), W(8, 19, 12, 19), W(12, 19, 16, 19), W(16, 19, 25, 19), W(25, 19, 29, 19), one('GND', 2, 19)],
+    expect: 'At 50.3 kHz CH2 swings ±1.1 V, a gain of 220. At 48.4 kHz and 52.3 kHz it is down to 70.7 %, so the bandwidth is 3.8 kHz.',
   },
   // ------------------------------------------------------------ op-amps
   {
@@ -312,8 +461,18 @@ export const AEXPERIMENTS = [
     settings: { var1: 12 }, window: DC, controls: ['var1'], plot: ['var1', 'dmm'], record: ['var1', 'dmm', 'a1'],
     parts: [{ type: 'LM7805', holes: ['c20', 'c21', 'c22'] }, R('b22', 'b28', 1000)],
     wires: [...RAILS_TOP, w('a20', 'tp19'), w('a21', 'tn22'), w('a28', 'a1in'), w('a1out', 'tn29'), w('dmmV', 'd22'), w('dmmC', 'tn25')],
-    schematic: [two('V', 2, 10, 2, 3, { value: 12, label: 'VAR 1' }), W(2, 3, 7, 3), two('R', 7, 3, 12, 3, { value: 0, label: '7805' }), two('R', 14, 3, 14, 7, { value: 1000 }), W(12, 3, 14, 3), two('AM', 14, 7, 14, 10, { label: 'A1' }), W(2, 10, 14, 10), one('GND', 2, 10)],
+    schematic: [two('V', 2, 10, 2, 3, { value: 12, label: 'VAR 1' }), W(2, 3, 7, 3), two('REG', 7, 3, 12, 3, { label: '7805' }), two('R', 14, 3, 14, 7, { value: 1000 }), W(12, 3, 14, 3), two('AM', 14, 7, 14, 10, { label: 'A1' }), W(2, 10, 14, 10), one('GND', 2, 10)],
     expect: 'The multimeter reads 5.00 V and A1 5 mA for any VAR 1 above about 7 V.',
+  },
+  {
+    id: 'dc-adapter', group: 'Practical circuits', title: 'DC adapter with a 7805',
+    aim: 'Build a complete 5 V supply from the mains transformer to the regulated output, and load it.',
+    theory: '<p>Transformer, rectifier, filter, regulator. The centre-tap rectifier and 470 µF give about 12 V with a little 100 Hz ripple (CH1). The 7805 removes the ripple and holds 5 V (CH2) as long as its input never falls below about 7 V.</p><p>Close S1 to add a 120 Ω load. The ripple on CH1 grows, because the capacitor must supply more current between the peaks, but CH2 does not move. The regulator burns (Vin − 5) × I as heat. Without the 7805 the output would be CH1: higher than 5 V, with ripple, and changing with the load.</p>',
+    settings: { s1: false }, check: { s1: true }, window: 0.06, controls: ['s1'], scope: true, record: ['dmm', 'a1'],
+    parts: [XFMR('e', 4, 9), D('c12', 'c20'), D('d16', 'd20'), CE('b20', 'tn21', 470e-6), { type: 'LM7805', holes: ['e25', 'e26', 'e27'] }, C('b27', 'tn28', 100e-9), R('b33', 'b39', 470), R('b46', 'tn47', 120)],
+    wires: [w('g3', 'tn3'), w('a4', 'tn5'), w('a3', 'a12'), w('a5', 'a16'), w('a20', 'a25'), w('a26', 'tn26'), w('a27', 'a33'), w('a39', 'a1in'), w('a1out', 'tn40'), w('c33', 's1a'), w('s1b', 'a46'), w('ch1', 'b25'), w('ch2', 'd33'), w('dmmV', 'e33'), w('dmmC', 'tn35')],
+    schematic: [...XF(0, 2, 9), W(5, 6, 7, 6), one('GND', 7, 6), W(5, 2, 7, 2), two('D', 7, 2, 10, 2, { label: 'D1' }), W(5, 10, 7, 10), two('D', 7, 10, 10, 10, { label: 'D2' }), W(10, 10, 11, 10), W(11, 10, 11, 2), W(10, 2, 11, 2), W(11, 2, 13, 2), two('C', 13, 2, 13, 14, { value: 470e-6 }), W(13, 2, 15, 2), two('REG', 15, 2, 19, 2, { label: '7805' }), W(17, 2.6, 17, 14), W(19, 2, 20, 2), two('C', 20, 2, 20, 14, { value: 100e-9 }), W(20, 2, 24, 2), two('R', 24, 2, 24, 9, { value: 470 }), two('AM', 24, 9, 24, 14, { label: 'A1' }), W(24, 2, 28, 2), two('SW', 28, 2, 28, 6, { label: 'S1' }), two('R', 28, 6, 28, 14, { value: 120 }), W(13, 14, 17, 14), W(17, 14, 20, 14), W(20, 14, 24, 14), W(24, 14, 28, 14), one('GND', 13, 14)],
+    expect: 'CH1 ripples between 11.5 V and 11.8 V while CH2 stays at 5.00 V. With S1 closed CH1 ripples between 10.7 V and 11.7 V and CH2 is still 5.00 V.',
   },
   {
     id: 'mosfet-switch', group: 'Practical circuits', title: 'MOSFET switch (IRF540)',
@@ -341,7 +500,7 @@ for (const e of AEXPERIMENTS) {
   const uses = (id) => e.wires.some(x => x.a === id || x.b === id);
   // clip the probe grounds to the nearest ground rail (bottom if it is grounded)
   const low = e.wires.some(x => /^g\d$/.test(x.a) && /^bn/.test(x.b));
-  if (uses('ch1')) e.wires.push(w('ch1g', low ? 'bn6' : 'tn50'));
+  if (uses('ch1')) e.wires.push(w('ch1g', low ? 'bn8' : 'tn50'));
   if (uses('ch2')) e.wires.push(w('ch2g', low ? 'bn7' : 'tn51'));
 }
 

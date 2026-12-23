@@ -1,6 +1,6 @@
 // Analog bench: trainer model + board + real-time loop + scope buffer + undo.
 import { el } from '../shared/site.js';
-import { AnalogTrainer, ACV_RANGES, ACA_RANGES, DMM_MODES, spread, pointXY, partHoles, VIEW } from './atrainer.js';
+import { AnalogTrainer, ACV_RANGES, ACA_RANGES, DMM_MODES, MAINS, spread, pointXY, partHoles, VIEW } from './atrainer.js';
 import { projectsButton, thumbSVG } from '../shared/projects.js';
 import { helpButton } from '../shared/help.js';
 import { FEATURES } from '../shared/features.js';
@@ -148,7 +148,8 @@ export class AnalogBench {
     const r = t.readings();
     const s = t.settings;
     // true RMS over whole cycles of the signal (the function generator's period when it is in use)
-    const period = t.connected('fg') && s.fg.freq > 0 ? 1 / s.fg.freq : t.window;
+    const cycle = t.connected('fg') && s.fg.freq > 0 ? 1 / s.fg.freq : t.parts.some(p => p.type === 'XFMR') ? 1 / MAINS : 0;
+    const period = cycle || t.window;
     const keep = Math.max(period * 4, t.window);
     let k2 = 0;
     while (k2 < this.acBuf.length && this.acBuf[k2][0] < c.t - keep) k2++;
@@ -170,6 +171,7 @@ export class AnalogBench {
     r.needle = { ...this.needle, acvOver: r.acvRms != null && r.acvRms > s.acv * 1.05, acaOver: r.acaRms != null && r.acaRms > s.aca * 1.05 };
     if (r.dmm != null && s.dmm === 'acv') { const d = trueRms(this.acBuf, 3, period); r.dmm = d.acRms; } // AC-coupled true RMS, like a bench DMM
     // a DC meter shows the average, not the instantaneous value
+    if (r.dmm != null && s.dmm === 'dcv' && cycle) r.dmm = trueRms(this.acBuf, 3, period).mean;
     if (r.dmm != null) { this.dmmAvg = this.dmmAvg == null ? r.dmm : this.dmmAvg + (r.dmm - this.dmmAvg) * Math.min(1, dtReal * 6); r.dmm = this.dmmAvg; } else this.dmmAvg = null;
     if (real && r.dmm != null && s.dmm !== 'ohm' && s.dmm !== 'cont') r.dmm = r.dmm * (1 + 0.003 * spread('dmm-gain')) + Math.round(gauss()) * 0.001; // ±0.5 % + 1 count
     if (real && r.dmm != null) { if (this.frame % 20 === 0 || this.dmmShown == null) this.dmmShown = r.dmm; r.dmm = this.dmmShown; } else this.dmmShown = null; // a real DMM updates about 3 times a second

@@ -84,7 +84,7 @@ function showBoardForPlacing() {
 const side = bindSheet();
 const sideItems = AEXPERIMENTS.map(e => ({ id: e.id, title: e.title, group: e.group, sub: bomShort(e) }));
 function bomShort(e) {
-  const kinds = [...new Set(e.parts.map(p => ({ R: 'R', C: 'C', CE: 'C', L: 'L', D: 'diode', LED: 'LED', Z: 'Zener', NPN: 'BJT', PNP: 'BJT', OA: '741', BD139: 'BD139', IRF540: 'MOSFET', LM358: 'LM358', NE555: '555', LM7805: '7805' }[p.type])))];
+  const kinds = [...new Set(e.parts.map(p => ({ R: 'R', C: 'C', CE: 'C', L: 'L', D: 'diode', LED: 'LED', Z: 'Zener', NPN: 'BJT', PNP: 'BJT', OA: '741', BD139: 'BD139', IRF540: 'MOSFET', LM358: 'LM358', NE555: '555', LM7805: '7805', BAT: 'battery', XFMR: 'transformer' }[p.type])))];
   return kinds.join(', ');
 }
 function drawSide() {
@@ -177,11 +177,13 @@ function open(e, wantView) {
 }
 
 // ------------------------------------------------------------------ overview
-const PART_NAMES = { R: 'resistor', C: 'ceramic capacitor', CE: 'electrolytic capacitor', L: 'inductor', D: 'diode 1N4007', LED: 'LED', Z: 'Zener diode', NPN: 'NPN transistor BC547', PNP: 'PNP transistor BC557', OA: 'op-amp µA741', BD139: 'power transistor BD139', IRF540: 'MOSFET IRF540', LM358: 'dual op-amp LM358', NE555: '555 timer', LM7805: '7805 regulator' };
+const PART_NAMES = { R: 'resistor', C: 'ceramic capacitor', CE: 'electrolytic capacitor', L: 'inductor', D: 'diode 1N4007', LED: 'LED', Z: 'Zener diode', NPN: 'NPN transistor BC547', PNP: 'PNP transistor BC557', OA: 'op-amp µA741', BD139: 'power transistor BD139', IRF540: 'MOSFET IRF540', LM358: 'dual op-amp LM358', NE555: '555 timer', LM7805: '7805 regulator', BAT: 'battery', XFMR: 'transformer' };
+// the value goes in front of the name, except for parts whose name already says it
+const partName = (p) => (p.type === 'LED' ? `${p.color} LED` : p.type === 'Z' ? `${p.value} V Zener diode` : ['R', 'C', 'CE', 'L', 'BAT', 'XFMR'].includes(p.type) ? `${partLabel(p)} ${PART_NAMES[p.type]}` : PART_NAMES[p.type]);
 function bom(e) {
   const map = new Map();
   for (const p of e.parts) {
-    const label = p.type === 'R' || p.type === 'C' || p.type === 'CE' || p.type === 'L' ? `${partLabel({ ...p, value: p.value })} ${PART_NAMES[p.type]}` : p.type === 'LED' ? `${p.color} LED` : p.type === 'Z' ? `${p.value} V Zener diode` : PART_NAMES[p.type];
+    const label = partName(p);
     map.set(label, (map.get(label) || 0) + 1);
   }
   return [...map].map(([k, n]) => `${n} × ${k}`);
@@ -192,7 +194,7 @@ function settingText(e) {
   if (s.var1 != null && e.wires.some(w => w.a === 'var1' || w.b === 'var1')) out.push(`VAR 1 = ${s.var1} V`);
   if (s.var2 != null && e.wires.some(w => w.a === 'var2' || w.b === 'var2')) out.push(`VAR 2 = ${s.var2} V`);
   if (e.wires.some(w => w.a === 'p12')) out.push('±12 V on for the op-amp');
-  if (s.fg) out.push(`function generator: ${s.fg.wave}, ${fmtSI(s.fg.freq, 'Hz')}, ${s.fg.amp} V peak${s.fg.offset ? `, offset ${s.fg.offset} V` : ''}`);
+  if (s.fg) out.push(`function generator: ${s.fg.wave}, ${fmtSI(s.fg.freq, 'Hz')}, ${fmtSI(s.fg.amp, 'V')} peak${s.fg.offset ? `, offset ${s.fg.offset} V` : ''}`);
   if (s.cc != null) out.push(`current source = ${(s.cc * 1000).toFixed(2)} mA`);
   if (s.pot) out.push(`potentiometer at ${fmtSI(s.pot.r * (1 - s.pot.pos), 'Ω')} (terminals 1–W)`);
   return out;
@@ -200,7 +202,7 @@ function settingText(e) {
 function renderOverview(e) {
   const host = $('#overview');
   const uses = (id) => e.wires.some(w => w.a === id || w.b === id);
-  const instruments = ['dmmV', 'a1in', 'a2in', 'ch1', 'ch2'].filter(uses).map(id => ({ dmmV: 'multimeter', a1in: 'ammeter A1', a2in: 'ammeter A2', ch1: 'scope CH1', ch2: 'scope CH2' }[id]));
+  const instruments = ['dmmV', 'acvA', 'a1in', 'a2in', 'ch1', 'ch2'].filter(uses).map(id => ({ dmmV: 'multimeter', acvA: 'AC voltmeter', a1in: 'ammeter A1', a2in: 'ammeter A2', ch1: 'scope CH1', ch2: 'scope CH2' }[id]));
   host.replaceChildren(el('div', { class: 'ov' },
     el('div', {},
       el('div', { class: 'ov-card' }, el('h2', {}, 'Aim'), el('p', {}, e.aim)),
@@ -209,8 +211,8 @@ function renderOverview(e) {
         el('li', {}, 'With the power off, place the components on the breadboard as in the reference build.'),
         el('li', {}, 'Wire the supply and ground to the rails, then complete the circuit.'),
         el('li', {}, `Connect the ${instruments.join(', ') || 'instruments'}.`),
-        el('li', {}, `Set ${settingText(e).join('; ') || 'the instruments'}.`),
-        el('li', {}, e.record ? 'Switch on, vary the source as described and record each reading in the observation table (Instruments tab).' : 'Switch on and observe the waveforms on the scope.'),
+        settingText(e).length ? el('li', {}, `Set ${settingText(e).join('; ')}.`) : null,
+        el('li', {}, e.record && !e.scope ? 'Switch on, vary the source as described and record each reading in the observation table (Instruments tab).' : 'Switch on and observe the waveforms on the scope.'),
         el('li', {}, 'Compare your results with the expected values below.'))),
       el('div', { class: 'ov-card' }, el('h2', {}, 'Expected result'), el('p', {}, e.expect)),
       el('div', { class: 'ov-cta' },
@@ -234,9 +236,9 @@ function stepText(item, e) {
   if (item.kind === 'part') {
     const p = item.p;
     if (DIP8.includes(p.type)) return `Place the ${partLabel(p)} across the channel with pin 1 at hole f${p.col + 1}`;
-    if (THREE.includes(p.type)) return `Place the ${PART_NAMES[p.type]} with ${LEG_NAMES[p.type].join(', ')} in holes ${p.holes.join(', ')}`;
-    const pol = { CE: ' (+ lead first)', D: ' (anode first)', LED: ' (anode, the long leg, first)', Z: ' (anode first, band to the cathode)' }[p.type] || '';
-    return `Place ${partLabel(p)} ${PART_NAMES[p.type]} from ${p.holes[0]} to ${p.holes[1]}${pol}`;
+    if (THREE.includes(p.type)) return `Place the ${partName(p)} with ${LEG_NAMES[p.type].join(', ')} in holes ${p.holes.join(', ')}`;
+    const pol = { CE: ' (+ lead first)', D: ' (anode first)', LED: ' (anode, the long leg, first)', Z: ' (anode first, band to the cathode)', BAT: ' (+ end first)' }[p.type] || '';
+    return `Place ${partName(p)} from ${p.holes[0]} to ${p.holes[1]}${pol}`;
   }
   return `Wire ${describePoint(item.w.a)} → ${describePoint(item.w.b)}`;
 }
@@ -440,7 +442,7 @@ const VALUE_PRESETS = {
   R: [1, 10, 100, 1000, 10000, 100000].flatMap(d => [1, 1.2, 1.5, 1.8, 2.2, 2.7, 3.3, 3.9, 4.7, 5.6, 6.8, 8.2].map(x => +(x * d).toPrecision(2))).filter(v => v >= 10).concat([1e6]),
   C: [10e-12, 100e-12, 1e-9, 2.2e-9, 4.7e-9, 10e-9, 22e-9, 47e-9, 100e-9, 150e-9, 220e-9, 470e-9, 1e-6],
   CE: [1e-6, 2.2e-6, 4.7e-6, 10e-6, 22e-6, 47e-6, 100e-6, 220e-6, 470e-6, 1000e-6],
-  L: [100e-6, 1e-3, 4.7e-3, 10e-3, 47e-3, 100e-3], Z: [3.3, 4.7, 5.1, 5.6, 6.2, 9.1, 12, 15],
+  L: [100e-6, 1e-3, 4.7e-3, 10e-3, 47e-3, 100e-3], Z: [3.3, 4.7, 5.1, 5.6, 6.2, 9.1, 12, 15], BAT: [1.5, 3, 4.5, 6, 9], XFMR: [6, 9, 12],
 };
 const ICONS = {
   R: '<rect x="14" y="7" width="20" height="8" rx="3" fill="#d9c08f" stroke="#8a7346"/><path d="M2 11h12M34 11h12" stroke="#8a8a8a" stroke-width="2"/><rect x="18" y="7" width="2" height="8" fill="#7b4a1e"/><rect x="23" y="7" width="2" height="8" fill="#1b1b1b"/><rect x="28" y="7" width="2" height="8" fill="#d22d2d"/>',
@@ -456,6 +458,8 @@ const ICONS = {
   BD139: '<path d="M17 20v-6M24 20v-6M31 20v-6" stroke="#8a8a8a" stroke-width="2"/><rect x="14" y="5" width="20" height="10" rx="1.5" fill="#1d1f21"/><rect x="14" y="1" width="20" height="5" fill="#b9bec2"/>',
   IRF540: '<path d="M17 20v-6M24 20v-6M31 20v-6" stroke="#8a8a8a" stroke-width="2"/><rect x="14" y="5" width="20" height="10" rx="1.5" fill="#1d1f21"/><rect x="14" y="1" width="20" height="5" fill="#b9bec2"/>',
   LM7805: '<path d="M17 20v-6M24 20v-6M31 20v-6" stroke="#8a8a8a" stroke-width="2"/><rect x="14" y="5" width="20" height="10" rx="1.5" fill="#1d1f21"/><rect x="14" y="1" width="20" height="5" fill="#b9bec2"/>',
+  BAT: '<path d="M2 11h12M34 11h12" stroke="#8a8a8a" stroke-width="2"/><rect x="14" y="5" width="20" height="12" rx="2" fill="#1d1f21"/><rect x="14" y="5" width="7" height="12" rx="2" fill="#7a4524"/>',
+  XFMR: '<path d="M17 21v-4M24 21v-4M31 21v-4" stroke="#8a8a8a" stroke-width="2"/><rect x="12" y="1" width="24" height="17" rx="1.5" fill="#b9bec2"/><rect x="15.5" y="4.5" width="17" height="10" rx="1" fill="#7a4524"/>',
   LM358: '<rect x="12" y="5" width="24" height="12" rx="2" fill="#1d2124"/><path d="M15 3v2M21 3v2M27 3v2M33 3v2M15 17v2M21 17v2M27 17v2M33 17v2" stroke="#9aa" stroke-width="2"/>',
   NE555: '<rect x="12" y="5" width="24" height="12" rx="2" fill="#1d2124"/><path d="M15 3v2M21 3v2M27 3v2M33 3v2M15 17v2M21 17v2M27 17v2M33 17v2" stroke="#9aa" stroke-width="2"/>',
 };
@@ -491,14 +495,14 @@ function renderParts() {
       if (seen.has(k)) continue;
       seen.add(k);
       const n = exp.parts.filter(q => partKey(q) === partKey(p) && q.type === p.type).length;
-      grid.append(partButton(p.type, p.value, p.color, `${n > 1 ? n + ' × ' : ''}${partLabel(p)} ${PART_NAMES[p.type]}`));
+      grid.append(partButton(p.type, p.value, p.color, `${n > 1 ? n + ' × ' : ''}${partName(p)}`));
     }
     items.push(grid);
   }
-  const BIN = [['Passive', ['R', 'C', 'CE', 'L']], ['Diodes', ['D', 'LED:red', 'LED:green', 'LED:blue', 'LED', 'Z']], ['Transistors', ['NPN', 'PNP', 'BD139', 'IRF540']], ['ICs', ['OA', 'LM358', 'NE555', 'LM7805']]];
+  const BIN = [['Passive', ['R', 'C', 'CE', 'L']], ['Sources', ['BAT', 'XFMR']], ['Diodes', ['D', 'LED:red', 'LED:green', 'LED:blue', 'LED', 'Z']], ['Transistors', ['NPN', 'PNP', 'BD139', 'IRF540']], ['ICs', ['OA', 'LM358', 'NE555', 'LM7805']]];
   const bin = el('div');
   BIN.forEach(([group, types], gi) => {
-    const d = el('details', { class: 'side-group', open: gi < 2 || !exp }, el('summary', {}, group, el('span', { class: 'count' }, String(types.length))));
+    const d = el('details', { class: 'side-group', open: gi < 3 || !exp }, el('summary', {}, group, el('span', { class: 'count' }, String(types.length))));
     const grid = el('div', { class: 'parts-grid', style: 'margin:4px 0 8px' });
     for (const item of types) {
       // 'LED:green' is a ready-made coloured LED; plain 'LED' keeps the colour picker
@@ -561,13 +565,14 @@ function partButton(type, value, color, label, withValue, chip) {
     } else {
       // type any value (4.7k, 47n, 2.2u) or pick a common one from the list
       const unit = PARTS[type].unit;
-      const show = (v) => (type === 'Z' ? String(v) : fmtSI(v, '', 4).replace(/\s/g, ''));
+      const volts = unit === 'V';
+      const show = (v) => (volts ? String(v) : fmtSI(v, '', 4).replace(/\s/g, ''));
       const listId = 'vals-' + type;
       if (!document.getElementById(listId)) document.body.append(el('datalist', { id: listId }, ...VALUE_PRESETS[type].map(v => el('option', { value: show(v) }))));
-      const inp = el('input', { class: 'input pick-val mono', value: show(pk.value), list: listId, inputmode: 'text', spellcheck: 'false', 'aria-label': `${PARTS[type].name} value in ${unit}`, title: `Any value, e.g. ${type === 'R' ? '4.7k or 2M2' : type === 'Z' ? '6.8' : '47n or 2.2u'}` });
+      const inp = el('input', { class: 'input pick-val mono', value: show(pk.value), list: listId, inputmode: 'text', spellcheck: 'false', 'aria-label': `${PARTS[type].name} value in ${unit}`, title: `Any value, e.g. ${type === 'R' ? '4.7k or 2M2' : volts ? '6.8' : '47n or 2.2u'}` });
       const commit = () => {
-        const v = type === 'Z' ? parseFloat(inp.value) : parseSI(inp.value);
-        if (!(v > 0)) { inp.classList.add('bad'); toast(`Could not read "${inp.value}". Try ${type === 'R' ? '4.7k, 220 or 1M' : type === 'Z' ? '5.1 or 12' : '100n, 4.7u or 1m'}.`, 'bad'); return; }
+        const v = volts ? parseFloat(inp.value) : parseSI(inp.value);
+        if (!(v > 0)) { inp.classList.add('bad'); toast(`Could not read "${inp.value}". Try ${type === 'R' ? '4.7k, 220 or 1M' : volts ? '5.1 or 12' : '100n, 4.7u or 1m'}.`, 'bad'); return; }
         inp.classList.remove('bad');
         pk.value = v; inp.value = show(v); apply();
       };
@@ -599,15 +604,15 @@ function inspect(sel, bench, host) {
   if (st) {
     const V = st.V, I = st.I;
     kids.push(el('div', { class: 'live-box' },
-      V != null ? el('div', { class: 'meter' }, el('span', {}, 'Voltage across'), el('b', {}, fmtSI(V, 'V'))) : null,
-      el('div', { class: 'meter' }, el('span', {}, THREE.includes(p.type) && p.type !== 'LM7805' ? (p.type === 'IRF540' ? 'Drain current' : 'Collector current') : DIP8.includes(p.type) || p.type === 'LM7805' ? 'Output current' : 'Current'), el('b', {}, fmtSI(I, 'A'))),
+      V != null ? el('div', { class: 'meter' }, el('span', {}, p.type === 'XFMR' ? 'Voltage T1 to CT' : 'Voltage across'), el('b', {}, fmtSI(V, 'V'))) : null,
+      el('div', { class: 'meter' }, el('span', {}, THREE.includes(p.type) && !['LM7805', 'XFMR'].includes(p.type) ? (p.type === 'IRF540' ? 'Drain current' : 'Collector current') : DIP8.includes(p.type) || p.type === 'LM7805' ? 'Output current' : 'Current'), el('b', {}, fmtSI(I, 'A'))),
       V != null && ['R', 'D', 'LED', 'Z'].includes(p.type) ? el('div', { class: 'meter' }, el('span', {}, 'Power'), el('b', {}, fmtSI(Math.abs(V * I), 'W'))) : null));
   }
   if (!bench.board.readonly) {
-    if (['R', 'C', 'CE', 'L', 'Z'].includes(p.type)) {
-      const inp = el('input', { class: 'input mono', value: p.type === 'Z' ? String(p.value) : fmtSI(p.value, '', 4).replace(/\s/g, '') });
+    if (['R', 'C', 'CE', 'L', 'Z', 'BAT', 'XFMR'].includes(p.type)) {
+      const inp = el('input', { class: 'input mono', value: PARTS[p.type].unit === 'V' ? String(p.value) : fmtSI(p.value, '', 4).replace(/\s/g, '') });
       inp.addEventListener('change', () => { const v = parseSI(inp.value); if (v > 0) { p.value = v; bench.changed(); inspect(sel, bench, host); } else toast('Could not read that value. Try 4.7k or 100n.', 'bad'); });
-      kids.push(el('label', { class: 'field' }, el('span', {}, `Value (${PARTS[p.type].unit})`), inp));
+      kids.push(el('label', { class: 'field' }, el('span', {}, p.type === 'XFMR' ? 'Each half (V rms)' : `Value (${PARTS[p.type].unit})`), inp));
     }
     if (p.type === 'LED') {
       const s = el('select', { class: 'input' }, ...Object.keys(LED_RGB).map(c => el('option', { value: c, selected: p.color === c }, c)));
@@ -701,7 +706,7 @@ function renderCheckPanel() {
 }
 
 function compare(e, data) {
-  const mk = (data) => { const t = new AnalogTrainer(); t.load(data); t.settings = { ...DEFAULT_SETTINGS(), ...structuredClone(e.settings) }; if (e.id === 'rc-charge') t.settings.s1 = true; t.window = e.window; return t; };
+  const mk = (data) => { const t = new AnalogTrainer(); t.load(data); t.settings = { ...DEFAULT_SETTINGS(), ...structuredClone(e.settings) }; Object.assign(t.settings, e.check); t.window = e.window; return t; };
   const dur = e.window * (e.scope ? 1.5 : 0.2);
   const A = fingerprint(mk(refData(e)), dur), B = fingerprint(mk(data), dur);
   const rows = [];
@@ -721,11 +726,13 @@ function compare(e, data) {
       rows.push({ label: `${a.label} (${b.ref})`, want: a, got: b, ok });
     }
   }
-  return { pass, rows, A, B, close };
+  // with every diode the wrong way round each part sees the same size of voltage and current
+  const flipped = A.meters.ch2 * B.meters.ch2 < 0 && Math.min(Math.abs(A.meters.ch2), Math.abs(B.meters.ch2)) > 0.5;
+  return { pass: pass && !flipped, flipped, rows, A, B, close };
 }
 function runCheck(outEl = $('#checkOut'), { mark = true } = {}) {
   const e = exp;
-  const { pass, rows, A, B, close } = compare(e, myBench.t.serialize());
+  const { pass, flipped, rows, A, B, close } = compare(e, myBench.t.serialize());
   if (pass && mark) { markDone(e.id); drawSide(); }
   const fmt = (p) => (p ? `${fmtSI(p.vmax, 'V')}, ${fmtSI(p.imax, 'A')}` : '—');
   const meterNotes = [];
@@ -737,7 +744,7 @@ function runCheck(outEl = $('#checkOut'), { mark = true } = {}) {
   outEl.replaceChildren(
     el('div', { class: 'verdict ' + (pass ? 'pass' : 'fail') },
       el('strong', {}, pass ? 'Your circuit works' : 'Not quite there yet'),
-      el('span', {}, pass ? 'Every part sees the same voltage and current as in the reference. Marked as done.' : issue ? 'Start here: ' + issue.text : 'The rows in red differ from the reference. Check the connections around those parts.')),
+      el('span', {}, pass ? 'Every part sees the same voltage and current as in the reference. Marked as done.' : flipped ? 'CH2 has the opposite sign to the reference. Check which way round the diodes are.' : issue ? 'Start here: ' + issue.text : 'The rows in red differ from the reference. Check the connections around those parts.')),
     meterNotes.length ? el('ul', { class: 'issue-list', style: 'margin-bottom:10px' }, ...meterNotes.map(t => el('li', { class: 'lvl-warn' }, t))) : '',
     el('div', { class: 'tt-wrap' }, el('table', { class: 'table tt check-t' },
       el('thead', {}, el('tr', {}, el('th', {}, 'Part'), el('th', {}, 'Expected peak V, I'), el('th', {}, 'Yours'))),
@@ -811,7 +818,7 @@ function leavePractice() {
 
 // ------------------------------------------------------------------ find the fault
 const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
-const POLAR = { D: 'diode', LED: 'LED', Z: 'Zener diode', CE: 'electrolytic capacitor' };
+const POLAR = { D: 'diode', LED: 'LED', Z: 'Zener diode', CE: 'electrolytic capacitor', BAT: 'battery' };
 function makeFault(e) {
   const base = refData(e);
   const kinds = [];
@@ -836,7 +843,7 @@ function makeFault(e) {
   });
   base.parts.forEach((q, i) => {
     if (q.type === 'R') kinds.push(() => { const d = structuredClone(base); const wrong = q.value >= 100000 ? q.value / 10 : q.value * 10; d.parts[i].value = wrong; return { data: d, partIndex: i, text: `A resistor has the wrong value: it is ${partLabel({ ...q, value: wrong })} but should be ${partLabel(q)}. Check the colour bands.` }; });
-    if (q.type === 'R' || q.type === 'LED') kinds.push(() => { const d = structuredClone(base); d.parts[i].open = true; return { data: d, partIndex: i, text: `${q.ref} (${partLabel(q)}) is open inside. It looks fine, but no current flows through it. With the power off, the multimeter on Ω reads OL across it. Replace it with a new one.` }; });
+    if (q.type === 'R' || q.type === 'LED') kinds.push(() => { const d = structuredClone(base); d.parts[i].open = true; return { data: d, partIndex: i, text: `The ${partName(q)} is open inside. It looks fine, but no current flows through it. With the power off, the multimeter on Ω reads OL across it. Replace it with a new one.` }; });
     if (POLAR[q.type]) kinds.push(() => { const d = structuredClone(base); d.parts[i].holes = [...q.holes].reverse(); return { data: d, partIndex: i, text: `The ${POLAR[q.type]} is in backwards. Swap its two leads.` }; });
   });
   for (const k of shuffle(kinds)) {
