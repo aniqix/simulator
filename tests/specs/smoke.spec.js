@@ -55,11 +55,11 @@ test('the phone status bar has the colour of the app bar, in both themes', async
 });
 
 test('every page has a link preview with a real picture', async ({ request }) => {
-  const LIVE = 'https://aniqix.github.io/simulator/';
+  const LIVE = 'https://simulator.aniqix.workers.dev/';
   for (const p of PAGES.filter(p => !['analog.html', 'practice.html'].includes(p))) {
     const html = await (await request.get(p)).text(), og = (k) => new RegExp(`property="og:${k}" content="([^"]+)"`).exec(html)?.[1];
     expect(og('title'), p).toBeTruthy(); expect(og('description'), p).toBeTruthy();
-    expect(og('url'), p).toBe(LIVE + (p === 'index.html' ? '' : p));
+    expect(og('url'), p).toBe(LIVE + p.replace(/^index\.html$|\.html$/, '')); // Cloudflare sends /theory.html to /theory, and a preview must not point at a redirect
     const png = await (await request.get(og('image').replace(LIVE, ''))).body();
     expect([png.readUInt32BE(16), png.readUInt32BE(20)], p).toEqual([1200, 630]);
   }

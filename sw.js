@@ -1,6 +1,6 @@
 // Offline support. Every page and script is stored on the first visit, so the app keeps
 // working with no internet. When online, the newest version always loads first.
-const VERSION = 'bn-37';
+const VERSION = 'bn-38';
 const FILES = [
   "./",
   "about.html",
@@ -123,6 +123,13 @@ self.addEventListener('activate', (e) => {
     .then(() => self.clients.claim()));
 });
 
+// Cloudflare sends /theory.html to /theory. The stored copy then counts as redirected, and a browser
+// refuses that for opening a page, so hand over a clean copy; and look /theory up under its file name.
+async function find(c, req) {
+  const hit = await c.match(req, { ignoreSearch: true }) || (req.mode === 'navigate' && await c.match(new URL(req.url).pathname + '.html'));
+  return hit?.redirected ? new Response(hit.body, hit) : hit;
+}
+
 const FONT_HOSTS = ['fonts.googleapis.com', 'fonts.gstatic.com'];
 
 self.addEventListener('fetch', (e) => {
@@ -146,7 +153,7 @@ self.addEventListener('fetch', (e) => {
   // our own files: network first so updates show at once, stored copy when offline
   e.respondWith((async () => {
     const c = await caches.open(VERSION);
-    const stored = await c.match(req, { ignoreSearch: true });
+    const stored = await find(c, req);
     const net = fetch(req, { cache: 'no-cache' }).then((res) => { if (res.ok) c.put(req, res.clone()); return res; });
     net.catch(() => {});
     try {
@@ -154,9 +161,9 @@ self.addEventListener('fetch', (e) => {
       if (!stored) return await net;
       return await Promise.race([net, new Promise((_, no) => setTimeout(() => no(new Error('slow')), 4000))]);
     } catch {
-      const hit = stored || await c.match(req, { ignoreSearch: true });
+      const hit = stored || await find(c, req);
       if (hit) return hit;
-      if (req.mode === 'navigate') return (await c.match('index.html')) || Response.error();
+      if (req.mode === 'navigate') return (await find(c, 'index.html')) || Response.error();
       return Response.error();
     }
   })());
