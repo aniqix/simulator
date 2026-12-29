@@ -45,16 +45,16 @@ async function check({ files, top }) { const w = checker ??= spawn(), r = await 
 const term = new Terminal((bytes) => chip?.postMessage({ type: 'send', bytes })); baud.addEventListener('change', () => { chip?.postMessage({ type: 'baud', baud: +baud.value }); keep(); });
 let chip = null, live = null, on = true, run = true, keys = 0, paused = false, turn = 0, loading = false, heard = 0, onBoard = '';
 const inputs = () => ({ sw: d.sw, key: 15 & ~keys }), feed = () => chip?.postMessage({ type: 'input', inputs: inputs() }), hold = () => chip?.postMessage({ type: 'pause', on: paused || document.hidden });
-function drop() { chip?.terminate(); chip = live = null; board.lights(null); board.screen(null); hint.hidden = true; term.open(null); paintSpeed(); }
+function drop() { chip?.terminate(); chip = live = null; board.lights(null); board.screen(null); hint.hidden = true; term.open(null); paintGlass({ text: 'No signal' }); paintSpeed(); }
 /** Puts a design in the chip. The old one runs on until the new one has been built. */
 async function load({ files, top }, name) {
   const mineNow = ++turn, w = spawn(); loading = true; board.lamp('load', true); paintSpeed(); const r = await ask(w, { type: 'program', files, top, inputs: inputs(), paused: paused || document.hidden, baud: +baud.value }, 'built');
   if (mineNow !== turn) { w.terminate(); return { ...r, late: true }; } loading = false; setTimeout(() => { if (!loading) board.lamp('load', false); }, 300); if (!r.ok) { w.terminate(); paintSpeed(); return r; }
-  drop(); chip = w; live = { name: name ?? r.top, clocks: 0, rate: null, uses: r.uses }; heard = performance.now(); w.addEventListener('message', ({ data }) => { if (chip === w) hear(data); }); w.addEventListener('error', (e) => { if (chip === w) halt({ kind: 'error', text: `The simulator itself failed here: ${e.message}` }); }); feed(); hold(); term.open(live.uses); paintHint(); paintSpeed(); return r;
+  drop(); chip = w; live = { name: name ?? r.top, clocks: 0, rate: null, uses: r.uses }; heard = performance.now(); w.addEventListener('message', ({ data }) => { if (chip === w) hear(data); }); w.addEventListener('error', (e) => { if (chip === w) halt({ kind: 'error', text: `The simulator itself failed here: ${e.message}` }); }); feed(); hold(); term.open(live.uses); for (const b of $$('[data-view="monitor"]')) if (b !== main) b.hidden = !live.uses.vga; if (!live.uses.vga && main.dataset.view === 'monitor') setView('board'); paintHint(); paintSpeed(); return r;
 }
 function hear(m) {
   heard = performance.now(); if (m.type === 'stopped') { halt(m.note); return; } if (m.type !== 'frame') return;
-  if (m.lights) board.lights(m.lights); if (m.lcd) { board.screen(m.lcd); live.lcd = m.lcd; paintHint(); } if (m.serial) { live.serial = m.serial; if (m.serial.got.length) term.write(m.serial.got); paintHint(); } live.clocks = m.clocks; live.rate = m.rate; paintSpeed();
+  if (m.lights) board.lights(m.lights); if (m.lcd) { board.screen(m.lcd); live.lcd = m.lcd; paintHint(); } if (m.serial) { live.serial = m.serial; if (m.serial.got.length) term.write(m.serial.got); paintHint(); } if (m.vga) { live.vga = m.vga; paintGlass(m.vga); paintHint(); } live.clocks = m.clocks; live.rate = m.rate; paintSpeed();
 }
 function halt(note) { drop(); show({ notes: [note] }); say('The design stopped.'); }
 let beat = performance.now(); setInterval(() => { const now = performance.now(); if (now - beat > 3000) heard = now; beat = now; if (chip && !paused && !document.hidden && now - heard > WAIT) halt({ kind: 'error', text: 'The design stopped answering. A loop that never ends can cause that.' }); }, 1000);
@@ -64,8 +64,14 @@ function paintSpeed() {
   const mhz = live?.rate / 1e6; speed.textContent = !on ? 'Power off' : !chip ? (loading ? 'Loading' : 'No design in the chip') : paused ? `${live.name}: paused at clock ${live.clocks.toLocaleString('en-US')}` : live.rate === null ? live.name : mhz > 49 ? `${live.name}: 50 MHz` : `${live.name}: ${mhz >= 10 ? mhz.toFixed(0) : mhz.toPrecision(2)} of 50 MHz`;
   speed.title = chip && !paused && mhz <= 49 ? 'This device cannot keep up with the real clock, so everything on the board runs slower than on a real one.' : ''; stepBtn.disabled = !chip || !paused;
 }
+const glass = $('#glass'), osd = $('#osd'), modeBox = $('#mode');
+/** The glass of the monitor. Without a mode it is black and may say why, as a real one does. */
+function paintGlass({ text, mode = '', w, h, image }) {
+  const g = glass.getContext('2d'); if (image) { if (glass.width !== w || glass.height !== h) { glass.width = w; glass.height = h; } g.putImageData(new ImageData(new Uint8ClampedArray(image), w, h), 0, 0); } else if (!mode) g.clearRect(0, 0, glass.width, glass.height);
+  if (osd.textContent !== text) osd.textContent = text; if (modeBox.textContent !== mode) modeBox.textContent = mode;
+}
 function paintHint() {
-  const { lcd, uses, serial } = live, text = uses.lcd && !uses.lcdOn ? 'The LCD has no power. Add the output LCD_ON to the top module and set it to 1.' : lcd?.thin ? 'Some LCD_EN pulses were shorter than 12 clocks (240 ns), so the LCD did not see them.' : lcd?.lost ? `The LCD was still busy and missed ${lcd.lost === 1 ? '1 byte' : `${lcd.lost.toLocaleString('en-US')} bytes`}. It needs 40 µs after each byte, 1.6 ms after a clear, and 20 ms after the start.` : serial?.stuck ? 'UART_TXD stays at 0, so the terminal sees no bytes. The line must rest at 1 between them.' : serial?.bad ? `The terminal got ${serial.bad === 1 ? '1 byte' : `${serial.bad.toLocaleString('en-US')} bytes`} without a stop bit. At ${baud.value} baud one bit lasts ${Math.round(50e6 / baud.value)} clocks.` : '';
+  const { lcd, uses, serial, vga } = live, text = uses.lcd && !uses.lcdOn ? 'The LCD has no power. Add the output LCD_ON to the top module and set it to 1.' : lcd?.thin ? 'Some LCD_EN pulses were shorter than 12 clocks (240 ns), so the LCD did not see them.' : lcd?.lost ? `The LCD was still busy and missed ${lcd.lost === 1 ? '1 byte' : `${lcd.lost.toLocaleString('en-US')} bytes`}. It needs 40 µs after each byte, 1.6 ms after a clear, and 20 ms after the start.` : serial?.stuck ? 'UART_TXD stays at 0, so the terminal sees no bytes. The line must rest at 1 between them.' : serial?.bad ? `The terminal got ${serial.bad === 1 ? '1 byte' : `${serial.bad.toLocaleString('en-US')} bytes`} without a stop bit. At ${baud.value} baud one bit lasts ${Math.round(50e6 / baud.value)} clocks.` : vga?.hint ?? '';
   if (hint.textContent !== text) hint.textContent = text; hint.hidden = !text;
 }
 
@@ -102,7 +108,7 @@ const paintSwitches = () => { for (let n = 0; n < 18; n++) put(`SW${n}`, !!(d.sw
 /** The first lines of the code, as the little picture in the project list. */
 const thumb = ({ files }) => { const esc = (s) => s.replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`), rows = Object.values(files).join('\n').split('\n').filter(l => l.trim()).slice(0, 9); return 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 100"><rect width="160" height="100" fill="#edefe4"/><g font-family="monospace" font-size="8" fill="#2b3322" xml:space="preserve">${rows.map((l, i) => `<text x="6" y="${13 + i * 10}">${esc(l.slice(0, 32))}</text>`).join('')}</g></svg>`); };
 const picture = () => (main.dataset.view === 'waves' ? waves : board), fitBtn = tool(icon('focus'), '', () => picture().fit());
-$('#tools').append(el('div', { class: 'stage-toolbar' }, el('div', { class: 'tool-group fp-clock' }, pauseBtn, stepBtn), el('div', { class: 'tool-group' }, tool(icon('zoomOut'), 'Zoom out', () => picture().zoom(1.3)), tool(icon('zoomIn'), 'Zoom in', () => picture().zoom(1 / 1.3)), fitBtn),
+$('#tools').append(el('div', { class: 'stage-toolbar' }, el('div', { class: 'tool-group fp-clock' }, pauseBtn, stepBtn), el('div', { class: 'tool-group fp-zoom' }, tool(icon('zoomOut'), 'Zoom out', () => picture().zoom(1.3)), tool(icon('zoomIn'), 'Zoom in', () => picture().zoom(1 / 1.3)), fitBtn),
   el('div', { class: 'tool-group' }, projectsButton({ kind: 'fpga', noun: 'design', example: 'Traffic light', getData: () => d, loadData: (x) => { const c = clean(x); if (c) use(c, '', true); else toast('There is no Verilog code in that project.', 'bad'); }, thumb, isEmpty: () => !edited() }), tool(SHARE_ICON + '<span>Share</span>', 'Send this design to a friend as a link', () => shareCircuit({ v: 1, files: d.files, top: d.top, sw: d.sw }, 'My FPGA design', 'design'), { class: 'tb-share' })), el('div', { class: 'tool-group' }, wideButton(board.svg, () => picture().fit()))));
 
 // ---- the editor
@@ -162,7 +168,7 @@ $('#save').addEventListener('click', () => { const a = el('a', { href: URL.creat
 async function program() {
   if (go.disabled) return; if (!on) { toast('The board is off. Press its red power button first.'); return; } clearTimeout(timer); looks++; keep(); go.disabled = true; say('Building');
   const job = { files: { ...d.files }, top: d.top }, r = run ? await load(job) : await check(job); go.disabled = false; if (r.late) { say(''); return; } show(r); if (!r.ok) { say(errors(r)); setView('code'); if (r.choose) topBox.focus(); return; }
-  setView('board'); if (run) { onBoard = JSON.stringify([job.files, job.top]); say('Running on the board'); return; }
+  if (run && live?.uses.vga) { setView('monitor'); tell('vga'); } else setView('board'); if (run) { onBoard = JSON.stringify([job.files, job.top]); say('Running on the board'); return; }
   flash = clean(job); onBoard = ''; turn++; drop(); keep(); say('Written to the flash chip'); tell('mode'); toast('Written to the flash chip. Set SW19 to RUN, then turn the power off and on.', 'ok');
 }
 go.addEventListener('click', program);
@@ -189,10 +195,10 @@ onBtn.addEventListener('click', () => { busy(true); tellRan('Running'); bench.po
 $('#signals').addEventListener('click', (e) => { const on = !waves.edit; e.currentTarget.setAttribute('aria-pressed', String(on)); e.currentTarget.textContent = on ? 'Done' : 'Signals'; waves.setEdit(on); });
 $('#picture').addEventListener('click', async () => { const a = el('a', { href: URL.createObjectURL(await waves.picture()), download: `${waves.data.top}.png` }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); });
 
-// the board or the waves; a phone shows the code in the same place too
+// the board, its monitor or the waves; a phone shows the code in the same place too
 const phone = matchMedia('(max-width: 760px)');
 function setView(v) {
-  if (v === 'code' && !phone.matches) return; main.dataset.view = v; for (const b of $$('#views button')) b.setAttribute('aria-selected', String(b.dataset.view === v)); for (const b of $$('#side button')) b.setAttribute('aria-pressed', String((b.dataset.view === 'waves') === (v === 'waves')));
+  if (v === 'code' && !phone.matches) return; main.dataset.view = v; for (const b of $$('#views button')) b.setAttribute('aria-selected', String(b.dataset.view === v)); for (const b of $$('#side button')) b.setAttribute('aria-pressed', String(b.dataset.view === (v === 'code' ? 'board' : v)));
   fitBtn.title = v === 'waves' ? 'Show the whole run' : 'Show the whole board'; fitBtn.setAttribute('aria-label', fitBtn.title);
 }
 $$('#views button, #side button').forEach(b => b.addEventListener('click', () => setView(b.dataset.view))); setView('board');

@@ -1,6 +1,6 @@
 // Offline support. Every page and script is stored on the first visit, so the app keeps
 // working with no internet. When online, the newest version always loads first.
-const VERSION = 'bn-41';
+const VERSION = 'bn-42';
 const FILES = [
   "./",
   "about.html",
@@ -122,6 +122,7 @@ const FILES = [
   "js/fpga/flow.js",
   "js/fpga/lcd.js",
   "js/fpga/lex.js",
+  "js/fpga/monitor.js",
   "js/fpga/parse.js",
   "js/fpga/pins.js",
   "js/fpga/serial.js",

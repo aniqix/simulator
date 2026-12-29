@@ -164,6 +164,53 @@ module send_byte (
 endmodule
 `;
 
+const VGA = `// Draws eight colour bars and a white square on a 640 x 480 monitor. KEY3 and KEY0 move the square.
+module vga_bars (
+    input            CLOCK_50,
+    input      [3:0] KEY,
+    output     [7:0] VGA_R, VGA_G, VGA_B,
+    output reg       VGA_CLK = 0,         // the pixel clock, 25 MHz
+    output           VGA_BLANK_N, VGA_SYNC_N, VGA_HS, VGA_VS
+);
+    always @(posedge CLOCK_50)
+        VGA_CLK <= ~VGA_CLK;
+
+    // x counts the 800 places of a line, y the 525 lines of a frame
+    reg [9:0] x = 0, y = 0;
+    always @(posedge CLOCK_50)
+        if (VGA_CLK) begin
+            x <= (x == 799) ? 0 : x + 1;
+            if (x == 799)
+                y <= (y == 524) ? 0 : y + 1;
+        end
+
+    // the picture comes first, then a gap, the sync pulse and one more gap
+    wire   show        = (x < 640) && (y < 480);
+    assign VGA_HS      = ~(x >= 656 && x < 752);
+    assign VGA_VS      = ~(y >= 490 && y < 492);
+    assign VGA_BLANK_N = show;
+    assign VGA_SYNC_N  = 0;
+
+    // the square moves only between two pictures, so it never tears
+    reg [9:0] left = 288;
+    always @(posedge CLOCK_50)
+        if (VGA_CLK && x == 0 && y == 480) begin
+            if (!KEY[3] && left > 0)
+                left <= left - 4;
+            else if (!KEY[0] && left < 576)
+                left <= left + 4;
+        end
+    wire square = (x >= left) && (x < left + 64) && (y >= 368) && (y < 432);
+
+    // each bar is 80 wide and mixes red, green and blue in its own way
+    wire [9:0] bar  = x / 80;
+    wire       bars = (y < 320);
+    assign VGA_R = {8{show && (square || bars && !bar[1])}};
+    assign VGA_G = {8{show && (square || bars && !bar[2])}};
+    assign VGA_B = {8{show && (square || bars && !bar[0])}};
+endmodule
+`;
+
 export const EXAMPLES = [
   { id: 'switches', name: 'Switches and lights', about: 'Each switch drives the red light above it.', files: { 'switches.v': `// Each switch drives the red light above it, each key a green light.
 module switches (
@@ -236,6 +283,7 @@ module lcd_top (
 endmodule
 `, 'lcd_text.v': lcdText('Hello', 'from Verilog') } },
   { id: 'serial', name: 'Send a byte', about: 'KEY1 sends the character on SW7 to SW0 to the terminal. Set 01000001 for an A.', files: { 'send_byte.v': SEND } },
+  { id: 'vga', name: 'VGA picture', about: 'Colour bars on the monitor, and a square that KEY3 and KEY0 move.', files: { 'vga_bars.v': VGA } },
   { id: 'testbench', name: 'Testbench', about: 'A dimmer for LEDR0 and a testbench that checks it.', press: 'Simulate', files: { 'dimmer.v': DIMMER, 'tb_dimmer.v': TB_DIMMER } },
 ];
 

@@ -91,6 +91,25 @@
 /* ---------- the page: a large board, the code beside it ---------- */
 .fpga-page .lab-view.is-bench { grid-template-columns: minmax(0, 1fr) clamp(380px, 32%, 640px); }
 .fp-strip, .fp-views { display: none; }
+
+/* the monitor on the VGA port takes the place of the board, with switches and keys under it */
+.fp-monitor { flex: 1; min-height: 0; margin: 20px 20px 16px; container-type: size; display: grid; place-items: center; }
+.fp-monitor canvas { grid-area: 1 / 1; width: min(100cqw, 100cqh * 4 / 3); aspect-ratio: 4 / 3; background: #000; border-radius: 2px; box-shadow: 0 0 0 8px #1d1e21; }
+.fp-monitor p { grid-area: 1 / 1; margin: 0; font-size: 18px; line-height: 24px; color: #e9eef7; }
+.lab-main:not([data-view="monitor"]) .fp-monitor, .lab-main:not([data-view="monitor"]) #mode, [data-view="monitor"] :is(.board-host, .fp-zoom) { display: none; }
+[data-view="monitor"] .fp-strip { display: grid; }
+.fp-strip { grid-template-columns: repeat(9, minmax(0, 1fr)); gap: 8px 4px; padding: 12px 8px 4px; }
+.fp-strip button { display: grid; justify-items: center; gap: 4px; padding: 0; border: 0; background: none; color: var(--on-surface-variant); font: 500 10px/12px var(--font); touch-action: manipulation; }
+.fp-sw i { position: relative; width: 26px; height: 44px; border-radius: 13px; background: var(--surface-highest); }
+.fp-sw i::after { content: ''; position: absolute; left: 3px; bottom: 3px; width: 20px; height: 20px; border-radius: 10px; background: var(--outline); transition: transform .1s; }
+.fp-sw[aria-checked="true"] i { background: var(--primary); }
+.fp-sw[aria-checked="true"] i::after { background: var(--on-primary); transform: translateY(-18px); }
+.fp-keys { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.fp-strip .fp-key { touch-action: none; -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
+.fp-key i { width: 100%; height: 44px; border-radius: var(--r-md); background: var(--surface-highest); }
+.fp-key[aria-pressed="true"] i { background: var(--primary); }
+@media (min-width: 1181px) { .fp-strip { grid-template-columns: repeat(18, minmax(0, 1fr)) minmax(200px, 6fr); } .fp-keys { grid-column: auto; margin-left: 8px; } }
+
 .fpga-page .pane-foot { align-items: baseline; min-height: 32px; padding: 4px 16px 8px; font-size: 13px; line-height: 20px; }
 .fp-info { flex: 1; min-width: 0; margin: 0; }
 .fp-info b { font-weight: 500; color: var(--on-surface); }
@@ -167,6 +186,7 @@
   .fpga-page .lab-view.is-bench { grid-template: max-content minmax(360px, 1fr) / minmax(0, 1fr); overflow-y: auto; }
   .fpga-page .board-host { aspect-ratio: 1464 / 1044; }
   .fp-waves { height: clamp(360px, 60vh, 640px); }
+  .fp-monitor { flex: none; aspect-ratio: 4 / 3; max-height: 75vh; }
 }
 /* phones: the board or the code, with large switches and keys under the board */
 @media (max-width: 760px) {
@@ -186,19 +206,13 @@
   :is(.wv-head span, .wv-name small) { display: none; }
   .fp-info { flex-basis: 100%; }
   .fp-code .nl-code { flex-basis: 320px; }
-  .fp-strip { display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); gap: 8px 4px; padding: 12px 8px 4px; }
-  .fp-strip button { display: grid; justify-items: center; gap: 4px; padding: 0; border: 0; background: none; color: var(--on-surface-variant); font: 500 10px/12px var(--font); touch-action: manipulation; }
-  .fp-sw i { position: relative; width: 26px; height: 44px; border-radius: 13px; background: var(--surface-highest); }
-  .fp-sw i::after { content: ''; position: absolute; left: 3px; bottom: 3px; width: 20px; height: 20px; border-radius: 10px; background: var(--outline); transition: transform .1s; }
-  .fp-sw[aria-checked="true"] i { background: var(--primary); }
-  .fp-sw[aria-checked="true"] i::after { background: var(--on-primary); transform: translateY(-18px); }
-  .fp-keys { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
-  .fp-strip .fp-key { touch-action: none; -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
-  .fp-key i { width: 100%; height: 44px; border-radius: var(--r-md); background: var(--surface-highest); }
-  .fp-key[aria-pressed="true"] i { background: var(--primary); }
+  .fp-strip { display: grid; }
 }
-/* full screen is for the board alone */
+/* full screen is for the board alone, or for the monitor and the keys */
 .fpga-page .is-full .lab-view.is-bench { grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
 .fpga-page .is-full .is-bench > .lab-panel, .is-full .fp-views, .is-full .fp-strip { display: none; }
 .fpga-page .is-full .board-host { flex: 1; aspect-ratio: auto; }
 .is-full .fp-waves { height: auto; }
+.is-full .fp-monitor { flex: 1; aspect-ratio: auto; max-height: none; }
+.is-full[data-view="monitor"] .fp-strip { display: grid; grid-template-columns: minmax(0, 1fr); }
+.is-full .fp-sw { display: none; }

@@ -73,6 +73,27 @@ test('the RS-232 cable keeps the exact time of each bit', async ({ page }) => {
   expect(r.stuck).toMatchObject({ got: '', bad: 1, stuck: true }); expect(r.glitch).toMatchObject({ got: '', bad: 0, stuck: false });
 });
 
+// a picture whose every pixel tells its place, in any timing
+const VIDEO = ({ H = [640, 16, 96, 48], V = [480, 10, 2, 33], clk = 'pix', en = 'if (pix)', inv = '~', blank = 'on', vs = 'v' } = {}) => { const sum = (a, n) => a.slice(0, n).reduce((x, y) => x + y, 0); return { 'v.v': `module v(input CLOCK_50, output [7:0] VGA_R, VGA_G, VGA_B, output VGA_CLK, VGA_BLANK_N, VGA_HS, VGA_VS);
+reg pix = 0; always @(posedge CLOCK_50) pix <= ~pix;
+reg [10:0] x = 0, y = 0; always @(posedge CLOCK_50) ${en} begin x <= (x == ${sum(H, 4) - 1}) ? 0 : x + 1; if (x == ${sum(H, 4) - 1}) y <= (y == ${sum(V, 4) - 1}) ? 0 : y + 1; end
+wire on = x < ${H[0]} && y < ${V[0]}, h = ${inv}(x >= ${sum(H, 2)} && x < ${sum(H, 3)}), v = ${inv}(y >= ${sum(V, 2)} && y < ${sum(V, 3)});
+assign VGA_CLK = ${clk}, VGA_BLANK_N = ${blank}, VGA_HS = h, VGA_VS = ${vs}, VGA_R = x[7:0], VGA_G = y[7:0], VGA_B = {x[9:8], y[9:8], 4'd5};
+endmodule` }; };
+
+test('the monitor puts every pixel in its place and explains a wrong signal', async ({ page }) => {
+  await page.goto('about.html'); const S = { H: [800, 56, 120, 64], V: [600, 37, 6, 23], clk: '~CLOCK_50', en: '', inv: '' }, sets = [{}, { clk: '~pix' }, { clk: 'CLOCK_50' }, { inv: '' }, S, { clk: "1'b0" }, { clk: 'CLOCK_50', en: '' }, { blank: "1'b0" }, { vs: "1'b1" }].map(VIDEO);
+  const r = await page.evaluate(async (sets) => {
+    const { parse } = await import('/js/fpga/parse.js'), { compile } = await import('/js/fpga/compile.js'), { Monitor, VIDEO } = await import('/js/fpga/monitor.js'), into = new Uint32Array(1 << 17);
+    return sets.map(files => {
+      const c = compile(parse(files), 'v', files, { hooks: [{ ...VIDEO, into }] }), m = new Monitor(true); while (c.clocks < 2.8e6) { c.run(99991); m.take(into, c.samples(), c.clocks); } const s = m.state(c.clocks), w = m.mode?.w; let wrong = 0;
+      m.fresh?.forEach((p, i) => { const x = i % w, y = i / w | 0; if (p !== ((0xff000000 | x & 255 | (y & 255) << 8 | ((x >> 8) << 6 | (y >> 8) << 4 | 5) << 16) >>> 0)) wrong++; }); return [s.mode ?? s.text, m.fresh?.length ?? 0, wrong, s.hint];
+    });
+  }, sets), VGA = ['640 x 480, 60 Hz', 307200, 0, ''];
+  expect(r.slice(0, 5)).toEqual([VGA, VGA, VGA, VGA, ['800 x 600, 72 Hz', 480000, 0, '']]);
+  expect(r[5]).toEqual(['No signal', 0, 0, expect.stringMatching(/^VGA_CLK does not move/)]); expect(r[6]).toEqual(['Out of range', 0, 0, expect.stringMatching(/62\.5 kHz with 525 lines/)]); expect(r[7][3]).toMatch(/VGA_BLANK_N stays at 0/); expect(r[8]).toEqual(['No signal', 0, 0, expect.stringMatching(/^VGA_VS does not move/)]);
+});
+
 // ---- the page
 const light = (page, name) => page.locator(`[data-light="${name}"]`).evaluate(e => +e.getAttribute('opacity') > 0.5);
 const isLit = (page, name, on = true) => expect.poll(() => light(page, name), { message: `${name} ${on ? 'on' : 'off'}` }).toBe(on);
@@ -184,6 +205,26 @@ test('keys reach the board and only its answer is shown @phone', async ({ page }
 test('a line that rests at 0 is explained, and the speed is remembered', async ({ page }) => {
   await openWith(page, 'fpga.html', design({ 'low.v': 'module low(input CLOCK_50, input UART_RXD, output UART_TXD);\nassign UART_TXD = 0;\nendmodule' })); await demo(page); await page.locator('#program').click(); await expect(page.locator('#hint')).toHaveText(/UART_TXD stays at 0/); await page.locator('#baud').selectOption('19200');
   await page.reload(); await demo(page); await expect(page.locator('#baud')).toHaveValue('19200'); await expect(page.locator('#hint')).toBeHidden();
+});
+
+// ---- the monitor on the VGA port
+const glass = (page) => page.locator('#glass'), pixels = (page, at) => glass(page).evaluate((c, at) => at.map(([x, y]) => [...c.getContext('2d').getImageData(x, y, 1, 1).data.slice(0, 3)].map(v => +(v > 127)).join('')).join(' '), at);
+const square = (page) => glass(page).evaluate((c) => { const { data } = c.getContext('2d').getImageData(0, 400, 640, 1); for (let x = 0; x < 640; x++) if (data[x * 4] > 127) return x; return -1; });
+
+test('the VGA example draws on the monitor and the keys move its square', async ({ page }) => {
+  const w = watchErrors(page), button = page.locator('#side').getByRole('button', { name: 'Monitor' }); await page.goto('fpga.html'); await demo(page); await expect(button).toBeHidden(); await example(page, 'vga'); await expect(page.locator('#notes li')).toHaveCount(0);
+  await expect(page.locator('#mode')).toHaveText('640 x 480, 60 Hz'); await expect(glass(page)).toBeVisible(); await expect(page.locator('#host')).toBeHidden(); await expect(page.locator('#hint')).toBeHidden(); await expect(page.locator('#osd')).toHaveText('');
+  expect(await pixels(page, [40, 120, 200, 280, 360, 440, 520, 600].map(x => [x, 100]))).toBe('111 110 011 010 101 100 001 000'); expect(await pixels(page, [[79, 0], [80, 0], [639, 479], [0, 319], [0, 320]])).toBe('111 110 000 111 000'); expect(await square(page)).toBe(288);
+  const key = (n) => page.locator('#strip').getByRole('button', { name: `KEY${n}` }); await key(3).focus(); await page.keyboard.down('Space'); await expect.poll(() => square(page)).toBeLessThan(260); await page.keyboard.up('Space');
+  await key(0).focus(); await page.keyboard.down('Space'); await expect.poll(() => square(page)).toBeGreaterThan(300); await page.locator('#tools').getByRole('button', { name: 'Stop the clock' }).click(); await page.waitForTimeout(100); const still = await square(page); await page.waitForTimeout(200); expect(await square(page)).toBe(still);
+  await page.locator('#side').getByRole('button', { name: 'Board' }).click(); await expect(page.locator('#host')).toBeVisible(); await expect(glass(page)).toBeHidden(); await part(page, 'vga').click(); await expect(page.locator('#info')).toHaveText(/^VGA port A monitor/); await button.click(); await expect(glass(page)).toBeVisible();
+  await page.locator('#tools').getByRole('button', { name: 'Run the clock again' }).click(); await example(page, 'switches'); await expect(button).toBeHidden(); await expect(page.locator('#host')).toBeVisible(); await expectCleanText(page); w.done();
+});
+
+test('a wrong VGA signal is explained on the page @phone', async ({ page, isMobile }) => {
+  if (!isMobile) await page.setViewportSize({ width: 390, height: 844 }); const w = watchErrors(page), tab = page.getByRole('tab', { name: 'Monitor' }); await openWith(page, 'fpga.html', design(VIDEO({ clk: 'CLOCK_50', en: '' }))); await demo(page); await expect(tab).toBeHidden(); await page.locator('#program').click();
+  await expect(page.locator('#osd')).toHaveText('Out of range'); await expect(page.locator('#hint')).toHaveText(/62\.5 kHz/); await expect(tab).toHaveAttribute('aria-selected', 'true'); await page.getByRole('tab', { name: 'Code' }).click(); await expect(glass(page)).toBeHidden(); await page.locator('#code').fill(VIDEO()['v.v']); await page.locator('#program').click();
+  await expect(page.locator('#mode')).toHaveText('640 x 480, 60 Hz'); await expect(page.locator('#hint')).toBeHidden(); await expect(page.locator('#osd')).toHaveText(''); expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0); await expectCleanText(page); w.done();
 });
 
 // ---- Simulate and the waves

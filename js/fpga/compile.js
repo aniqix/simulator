@@ -237,7 +237,9 @@ export function tops(modules) {
 
 /**
  * Compiles module top. hooks: [{ watch, args, call }] by port name; call(clock, watched, ...args) runs whenever the watched pin changes.
- * Returns { notes, ports, read(name), poke({ name: value }), run(clocks), clocks }. Throws VerilogError for a mistake in the design.
+ * A hook { watch, args, bits, into } instead stores one number in the array "into" at each rise of the watched pin: the args as they were
+ * just before it, bits[0] bits of the first one lowest. samples() gives how many there are and starts again at the front.
+ * Returns { notes, ports, read(name), poke({ name: value }), run(clocks), samples(), clocks }. Throws VerilogError for a mistake in the design.
  */
 export function compile(parsed, top, files = {}, { clocks = CLOCKS, hooks = [] } = {}) {
   const notes = [], d = new Design(parsed, top, notes), ins = d.top.ports.filter(p => p.port === 'input' && p.w === 1 && clocks.includes(p.name)); for (const p of ins.slice(1)) p.root = ins[0];
@@ -272,7 +274,9 @@ export function compile(parsed, top, files = {}, { clocks = CLOCKS, hooks = [] }
   }).join('\n');
   const commit = (list, only) => { const next = [...new Set(list.flatMap(n => [...n.next].filter(q => only(n, q))))], c = next.map(q => `v${q.id} = n${q.id};`), nb = only(null, null) ? list : []; for (const n of nb) for (const s of n.slots) c.push(`if (a${s.k} >= 0) { ${s.part ? (isBig(s.root.w) ? `mput(m${s.root.id}, a${s.k}, (m${s.root.id}[a${s.k}] ?? 0n) & ~k${s.k} | d${s.k})` : `m${s.root.id}[a${s.k}] = m${s.root.id}[a${s.k}] & ~k${s.k} | d${s.k}`) : isBig(s.root.w) ? `mput(m${s.root.id}, a${s.k}, d${s.k})` : `m${s.root.id}[a${s.k}] = d${s.k}`}; a${s.k} = -1; }`); for (const q of new Set(nb.flatMap(n => [...n.how.keys()].filter(q => q.queue)))) c.push(`if (q${q.id}.length) { for (let i = 0; i < q${q.id}.length; i += 3) mput(m${q.id}, q${q.id}[i], (m${q.id}[q${q.id}[i]] ?? ${isBig(q.w) ? '0n' : 0}) & ~q${q.id}[i + 2] | q${q.id}[i + 1]); q${q.id}.length = 0; }`); return c.join('\n'); };
   const now = (p) => { const q = p.root; return isBig(q.w) ? `Number(v${q.id} >> ${p.lo}n & 1n)` : p.lo ? `(v${q.id} >>> ${p.lo} & 1)` : q.w === 1 ? `v${q.id}` : `(v${q.id} & 1)`; };
-  const hook = () => hooked.map((h, i) => { const q = h.root; return `if (v${q.id} !== h${i}) { h${i} = v${q.id}; hooks[${i}](t, v${[q, ...h.roots].map(x => (x ? x.id : null)).map(x => x ?? '').join(', v').replace(/v(?=,|$)/g, '0')}); }`; }).join('\n');
+  const field = (h, k) => { const q = h.roots[k], p = d.top.ports.find(p => p.name === h.args[k]), at = h.bits.slice(0, k).reduce((a, b) => a + b, 0); if (!q || isBig(q.w)) return ''; return p.msb >= p.lsb ? `(v${q.id} << ${p.lsb} & ${2 ** h.bits[k] - 1}) << ${at}` : Array.from({ length: Math.min(q.w, h.bits[k] - p.msb) }, (_, n) => `(v${q.id} >>> ${q.w - 1 - n} & 1) << ${at + p.msb + n}`).join(' | '); };
+  const tap = () => hooked.map((h, i) => (h.into ? `if (v${h.root.id} & 1) { if (!h${i}) { tap${i}[h${101 + 2 * i}] = h${100 + 2 * i}; h${101 + 2 * i} = h${101 + 2 * i} + 1; } h${i} = 1; } else { h${100 + 2 * i} = ${h.args.map((_, k) => field(h, k)).filter(Boolean).join(' | ') || 0}; h${i} = 0; }` : '')).join('\n');
+  const hook = () => hooked.map((h, i) => { if (h.into) return ''; const q = h.root; return `if (v${q.id} !== h${i}) { h${i} = v${q.id}; hooks[${i}](t, v${[q, ...h.roots].map(x => (x ? x.id : null)).map(x => x ?? '').join(', v').replace(/v(?=,|$)/g, '0')}); }`; }).join('\n');
   /** One moment: main is 'pos', 'neg' or null when only pins moved. */
   const moment = (main, pick, nodes) => {
     const acts = (t) => (t.p.main ? t.edge === main : main === null || moving.has(t.root)), list = nodes.filter(n => trig.some(t => t.n === n && acts(t))), derived = [...new Set(trig.filter(t => list.includes(t.n) && !t.p.main && acts(t)).map(t => t.p))];
@@ -284,21 +288,21 @@ ${derived.map(p => `const c${p.k} = ${now(p)}, r${p.k} = c${p.k} & ~p${p.k}, f${
 if (e | ${derived.map(p => `r${p.k} | f${p.k}`).join(' | ')}) { ${list.map(n => `if (${when(n)}) ${n.code}`).join('\n')}\ne = 0; w = 1; ${early ? `${commit(list, (n, q) => !!n && n.how.get(q) === '=')}\n${S}\ncontinue;` : ''} } else if (!w) break;
 w = 0;\n${commit(list, () => true)}\n${S} } }`;
   };
-  const live_ = (n) => need.has(n), level = clk && all.some(n => live.has(n) && n.reads.has(clk)), nodes = ffs.filter(n => live.has(n)), half = (v, e) => `${level ? `v${clk.id} = ${v};\n${settle(live_, true)}\n` : ''}${moment(e, live_, nodes)}`;
-  const late = (n) => live.has(n) && !need.has(n), step = clk ? `${half(1, 'pos')}\n${half(0, 'neg')}` : '', poke = `${settle(() => true)}\n${moment(null, () => true, ffs)}\n${hook()}`, start = `${r.init.map(n => n.code).join('\n')}\n${commit(r.init, () => true)}\n${settle(() => true)}\n${points.map(p => `p${p.k} = ${now(p)};`).join(' ')}`;
+  const live_ = (n) => need.has(n), level = clk && (all.some(n => live.has(n) && n.reads.has(clk)) || hooked.some(h => h.into && h.root === clk)), nodes = ffs.filter(n => live.has(n)), half = (v, e) => `${level ? `v${clk.id} = ${v};\n${settle(live_, true)}\n${tap()}\n` : ''}${moment(e, live_, nodes)}`, twice = level || nodes.some(n => trig.some(t => t.n === n && t.p.main && t.edge === 'neg'));
+  const late = (n) => live.has(n) && !need.has(n), step = clk ? `${half(1, 'pos')}\n${twice ? tap() : ''}\n${half(0, 'neg')}\n${tap()}` : '', poke = `${settle(() => true)}\n${moment(null, () => true, ffs)}\n${hook()}`, start = `${r.init.map(n => n.code).join('\n')}\n${commit(r.init, () => true)}\n${settle(() => true)}\n${points.map(p => `p${p.k} = ${now(p)};`).join(' ')}`;
 
   // every function works on local copies of the state, which is what makes the loop fast
   const small = [], bigs = [], slot = new Map(), place = (name, w) => { if (!slot.has(name)) { const l = isBig(w) ? bigs : small; slot.set(name, `${isBig(w) ? 'B' : 'S'}[${l.length}]`); l.push(name); } return slot.get(name); }, width = new Map(d.signals.map(s => [`v${s.id}`, s.w]));
   const wrap = (code) => { const names = [...new Set(code.match(/\b[vph]\d+\b/g) ?? [])], set = new Set([...code.matchAll(/\b([vph]\d+) = /g)].map(m => m[1])), slots = [...r.ff].flatMap(n => n.slots).filter(s => new RegExp(`\\ba${s.k} = `).test(code)); return `${names.map(n => `let ${n} = ${place(n, width.get(n) ?? 1)};`).join(' ')} ${slots.map(s => `let a${s.k} = -1, d${s.k} = ${isBig(s.root.w) ? '0n' : 0}, k${s.k} = ${isBig(s.root.w) ? '0n' : 0};`).join(' ')}\nBODY\n${[...set].map(n => `${place(n, width.get(n) ?? 1)} = ${n};`).join(' ')}`.replace('BODY', () => code); };
   const init = r.init.length ? wrap(`${[...new Set(r.init.flatMap(n => [...n.next]))].map(q => `let n${q.id} = v${q.id};`).join(' ')}\n${start}`) : wrap(start), pokes = wrap(poke), run = step.trim() || hooked.length ? wrap(`${guards.map(x => `let ${x.u} = ${x.v};`).join(' ')} for (; n > 0; n--) { t++;\n${step}\n${hook()} }\n${settle(late)}`) : 't += n;';
   for (const p of pins.values()) if (!p.dims.length) place(`v${p.id}`, p.w); const mems = d.signals.filter(s => s.dims.length && !s.root && !s.local);
-  const source = `'use strict'; const { ${Object.keys(HELP).join(', ')} } = H; const S = new Int32Array(${small.length}), B = new Array(${bigs.length}).fill(0n);
+  const source = `'use strict'; const { ${Object.keys(HELP).join(', ')} } = H${hooked.map((h, i) => (h.into ? `, tap${i} = hooks[${i}]` : '')).join('')}; const S = new Int32Array(${small.length}), B = new Array(${bigs.length}).fill(0n);
 ${mems.map(m => `const m${m.id} = ${store(m)}${m.queue ? `, q${m.id} = []` : ''};`).join('\n')}\n${[...g.funcs.values()].map(f => f.code).join('\n')}
 return { S, B, init(t) { ${init} }, poke(t) { ${pokes} }, run(n, t) { ${run} } };`;
 
   const text = (i) => { const f = g.files[i], name = Object.keys(files).find(n => n === f.file || n === f.file.split(/[\\/]/).pop()); if (!name) fail(f.at, `The file ${f.file} is not in this project. Add it as a tab.`); return files[name].replace(/\/\*[\s\S]*?\*\/|\/\/.*/g, ' ').split(/\s+/).filter(Boolean); };
   const words = g.files.map((_, i) => text(i)), readmem = (i, m) => { const f = g.files[i]; let at = (f.from ?? f.lo) - f.lo; for (const w of words[i]) { if (w[0] === '@') { at = parseInt(w.slice(1), 16) - f.lo; continue; } const s = w.replace(/_/g, ''), ok = f.hex ? /^[\da-fxz]+$/i : /^[01xz]+$/i; if (!ok.test(s)) fail(f.at, `${f.file} has "${w}", which is not ${f.hex ? 'a hex' : 'a binary'} number.`); const v = BigInt.asUintN(f.w, BigInt((f.hex ? '0x' : '0b') + s.replace(/[xz]/gi, '0'))); if (at < 0 || at >= m.length || (f.to !== undefined && at > f.to - f.lo)) return; m[at++] = isBig(f.w) ? v : Number(v) | 0; } };
-  const core = new Function('H', 'hooks', 'loops', 'waves', 'readmem', source)(HELP, hooked.map(h => h.call), (i) => fail(groups[i][0].src, 'This loop without a clock never settles, so the board stopped. Put a register in it.'), () => fail(r.ff[0].src, 'The clocks in this design trigger each other without end, so the board stopped.'), readmem);
+  const core = new Function('H', 'hooks', 'loops', 'waves', 'readmem', source)(HELP, hooked.map(h => h.into ?? h.call), (i) => fail(groups[i][0].src, 'This loop without a clock never settles, so the board stopped. Put a register in it.'), () => fail(r.ff[0].src, 'The clocks in this design trigger each other without end, so the board stopped.'), readmem);
   const cell = (name) => { const p = pins.get(name), s = p && slot.get(`v${p.id}`); return s ? [s[0], +s.slice(2, -1), p] : null; }, chip = {
     notes, source, clocks: 0, ports: d.top.ports.map(p => ({ name: p.name, dir: p.port, w: p.w, msb: p.msb, lsb: p.lsb, file: p.file, line: p.line })),
     /** The pattern on a port as a number, or a BigInt above 32 bits. */
@@ -306,5 +310,6 @@ return { S, B, init(t) { ${init} }, poke(t) { ${pokes} }, run(n, t) { ${run} } }
     /** Moves input pins and lets the logic follow. */
     poke(values) { for (const [name, v] of Object.entries(values)) { const c = cell(name); if (!c || d.top.ports.find(p => p.name === name).port === 'output') continue; core[c[0]][c[1]] = c[0] === 'S' ? Number(BigInt.asIntN(32, BigInt(v) & V.ones(c[2].w))) : BigInt.asUintN(c[2].w, BigInt(v)); } if (!chip.on) { chip.on = true; core.init(0); } core.poke(chip.clocks); },
     run(n) { core.run(n, chip.clocks); chip.clocks += n; },
+    samples() { const i = hooked.findIndex(h => h.into), at = i < 0 ? null : +slot.get(`h${101 + 2 * i}`)?.slice(2, -1), n = at === null || Number.isNaN(at) ? 0 : core.S[at]; if (n) core.S[at] = 0; return n; },
   }; return chip;
 }

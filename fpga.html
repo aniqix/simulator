@@ -33,13 +33,14 @@
   <main class="lab-main" data-full data-view="board">
     <header class="topbar">
       <div class="topbar__title"><h1>FPGA board</h1></div>
-      <div class="seg fp-side" role="group" aria-label="Board or waves" id="side"><button type="button" data-view="board" aria-pressed="true">Board</button><button type="button" data-view="waves" aria-pressed="false">Waves</button></div>
+      <div class="seg fp-side" role="group" aria-label="Board, monitor or waves" id="side"><button type="button" data-view="board" aria-pressed="true">Board</button><button type="button" data-view="monitor" aria-pressed="false" hidden>Monitor</button><button type="button" data-view="waves" aria-pressed="false">Waves</button></div>
       <div class="topbar__tools" id="tools"></div>
       <button class="btn btn--tonal" id="simulate" type="button" title="Run the testbench and draw its waves (Ctrl+Shift+Enter)">Simulate</button>
       <button class="btn btn--primary" id="program" type="button" title="Build the code and put it on the board (Ctrl+Enter)">Program</button>
     </header>
     <div class="lab-tabs fp-views" role="tablist" aria-label="View" id="views">
       <button role="tab" type="button" data-view="board" aria-selected="true">Board</button>
+      <button role="tab" type="button" data-view="monitor" aria-selected="false" hidden>Monitor</button>
       <button role="tab" type="button" data-view="code" aria-selected="false">Code</button>
       <button role="tab" type="button" data-view="waves" aria-selected="false">Waves</button>
     </div>
@@ -48,6 +49,7 @@
       <div class="stages">
         <div class="pane fp-board">
           <div class="board-host" id="host"></div>
+          <div class="fp-monitor"><canvas id="glass" width="640" height="480" role="img" aria-label="Monitor on the VGA port"></canvas><p id="osd"></p></div>
           <div class="fp-strip" id="strip" role="group" aria-label="Switches and keys"></div>
           <p class="fp-hint" id="hint" role="status" hidden></p>
           <div class="fp-term" id="term" hidden>
@@ -55,7 +57,7 @@
             <pre id="screen" role="log" tabindex="0" aria-label="Text from the board"></pre>
             <form id="keys"><input class="input" type="text" maxlength="2000" aria-label="Type to the board" placeholder="Type here. Each key goes to the board at once" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="send"></form>
           </div>
-          <div class="pane-foot"><p class="fp-info" id="info" aria-live="polite"></p><span class="fp-speed" id="speed"></span></div>
+          <div class="pane-foot"><p class="fp-info" id="info" aria-live="polite"></p><span class="fp-speed" id="mode"></span><span class="fp-speed" id="speed"></span></div>
         </div>
         <div class="pane fp-waves">
           <div class="wv-bar">
