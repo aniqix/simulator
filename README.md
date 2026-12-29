@@ -49,7 +49,8 @@ Every example also has **Find the fault** (one hidden mistake to track down and 
 - **Warnings** for latches, undriven signals, several drivers, missing signals in a sensitivity list, cut-off bits and loops without a clock.
 - **Power and SW19:** a design programmed at RUN is lost with the power. At PROG it goes into the flash chip and starts at the next power-on, as on the board.
 - **Pause** and **Step** run one clock at a time. A device that cannot keep up runs slower and shows the real speed.
-- The engine is in `js/fpga` (`lex`, `parse`, `design`, `flow`, `compile`) and runs in a web worker. Its results were compared with Icarus Verilog on random expressions and 24 small designs; those designs and values are in `tests/fixtures`.
+- **Simulate** runs a testbench, a module without ports, and draws every signal as a wave, with x and z. Pick a time to read all values, pick a second one to measure, and save the view as a picture. The `$display` output is shown below. A testbench may use delays, events, tasks, `fork`, `$monitor`, `$random` and `$readmemh`; writing files, `force` and `specify` are not supported and say so.
+- The board's engine is in `js/fpga` (`lex`, `parse`, `design`, `flow`, `compile`), the testbench simulator in `sim`, and both run in web workers. Their results were compared with Icarus Verilog on random expressions, 24 small designs and several testbenches; the designs, two testbenches and their values are in `tests/fixtures`.
 - An independent simulation for learning, not made, approved or supported by Terasic, Altera or Intel.
 
 ### Projects and help

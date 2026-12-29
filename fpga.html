@@ -33,21 +33,38 @@
   <main class="lab-main" data-full data-view="board">
     <header class="topbar">
       <div class="topbar__title"><h1>FPGA board</h1></div>
+      <div class="seg fp-side" role="group" aria-label="Board or waves" id="side"><button type="button" data-view="board" aria-pressed="true">Board</button><button type="button" data-view="waves" aria-pressed="false">Waves</button></div>
       <div class="topbar__tools" id="tools"></div>
+      <button class="btn btn--tonal" id="simulate" type="button" title="Run the testbench and draw its waves (Ctrl+Shift+Enter)">Simulate</button>
       <button class="btn btn--primary" id="program" type="button" title="Build the code and put it on the board (Ctrl+Enter)">Program</button>
     </header>
     <div class="lab-tabs fp-views" role="tablist" aria-label="View" id="views">
       <button role="tab" type="button" data-view="board" aria-selected="true">Board</button>
       <button role="tab" type="button" data-view="code" aria-selected="false">Code</button>
+      <button role="tab" type="button" data-view="waves" aria-selected="false">Waves</button>
     </div>
 
     <section class="lab-view is-bench">
       <div class="stages">
-        <div class="pane">
+        <div class="pane fp-board">
           <div class="board-host" id="host"></div>
           <div class="fp-strip" id="strip" role="group" aria-label="Switches and keys"></div>
           <p class="fp-hint" id="hint" role="status" hidden></p>
           <div class="pane-foot"><p class="fp-info" id="info" aria-live="polite"></p><span class="fp-speed" id="speed"></span></div>
+        </div>
+        <div class="pane fp-waves">
+          <div class="wv-bar">
+            <span class="wv-state" id="ran" role="status"></span>
+            <label id="benchPick" hidden>Testbench <select class="input" id="benches"></select></label>
+            <button class="btn btn--sm btn--tonal" id="halt" type="button" hidden>Stop</button>
+            <button class="btn btn--sm btn--tonal" id="goOn" type="button" hidden>Run on</button>
+            <button class="btn btn--sm btn--ghost" id="signals" type="button" aria-pressed="false" title="Pick the signals to show" hidden>Signals</button>
+            <button class="btn btn--sm btn--ghost" id="picture" type="button" title="Save what you see as a picture for a report" hidden>Save picture</button>
+          </div>
+          <div class="wv-host" id="wave" hidden></div>
+          <p class="wv-say" id="cursor" role="status" hidden></p>
+          <div class="wv-out" id="outBox" hidden><h2>Output</h2><pre id="out" tabindex="0" aria-label="Output of the testbench"></pre></div>
+          <p class="wv-none" id="noWaves">A testbench is a module without ports. It places your design, gives it a clock and inputs, and checks what comes out. Write one beside your design and press Simulate, or start from the Testbench example.</p>
         </div>
       </div>
       <aside class="lab-panel" aria-label="Verilog code">
@@ -55,7 +72,7 @@
         <div class="fp-code">
           <div class="nl-bar">
             <label class="nl-pick"><span class="sr-only">Example design</span><select class="input" id="example"><option value="">Examples</option></select></label>
-            <label class="btn btn--sm btn--ghost nl-open" title="Open .v and .sv files. Several can be opened together">Open<input class="sr-only" id="open" type="file" multiple accept=".v,.sv,.vh,.svh,.txt"></label>
+            <label class="btn btn--sm btn--ghost nl-open" title="Open .v and .sv files. Several can be opened together">Open<input class="sr-only" id="open" type="file" multiple accept=".v,.sv,.vh,.svh,.txt,.hex,.mem"></label>
             <button class="btn btn--sm btn--ghost" id="save" type="button" title="Save this file to the computer">Save file</button>
             <button class="btn btn--sm btn--ghost" id="back" type="button" hidden>Back to my code</button>
           </div>

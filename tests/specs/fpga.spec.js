@@ -38,6 +38,27 @@ test('the LCD follows its data sheet', async ({ page }) => {
   expect(r.early).toBe(1); expect(r.a).toBe('Hi'.padEnd(16) + '!'.padEnd(16)); expect(r.busy).toBe(1); expect(r.thin).toBe(1); expect(r.show).toBe(true);
 });
 
+test('testbenches print what Icarus Verilog prints', async ({ page }) => {
+  await page.goto('about.html');
+  const r = await page.evaluate(async () => {
+    const { parse } = await import('/js/fpga/parse.js'), { Sim, benches } = await import('/js/fpga/sim.js'), text = (n) => fetch('/tests/fixtures/' + n).then(x => x.text()), out = [];
+    for (const { files: list, text: want } of Object.values(JSON.parse(await text('fpga-bench.json')))) { const files = Object.fromEntries(await Promise.all(list.map(async n => [n, await text(n)]))), p = parse(files), s = new Sim(p, benches(p.modules)[0], files); out.push({ state: s.run(), got: s.out.join('').split('\n'), want: want.split('\n') }); }
+    return out;
+  });
+  expect(r.length).toBe(2); for (const { state, got, want } of r) { expect(got).toEqual(want); expect(want.length).toBeGreaterThan(12); expect(state).toBe('finish'); }
+});
+
+test('a testbench that is wrong or never ends says so', async ({ page }) => {
+  await page.goto('about.html');
+  const r = await page.evaluate(async () => {
+    const { parse } = await import('/js/fpga/parse.js'), { Sim } = await import('/js/fpga/sim.js');
+    const said = (body) => { const files = { 'tb.v': `module tb;\nreg clk = 0; reg [3:0] n = 0; reg a; wire y = ~a;\n${body}\nendmodule` }; let s; try { s = new Sim(parse(files), 'tb', files); } catch (e) { if (!e.file) throw e; return `stop ${e.line} ${e.message}`; } const state = s.run(); return [state, s.when(s.now), s.error && `${s.error.line} ${s.error.message}`, ...s.after().map(n => `${n.line} ${n.text}`)].filter(Boolean).join(' '); };
+    return ['initial begin a = 0; #7 $finish; end', 'always #5 clk = ~clk;', 'initial forever n = n + 1;', 'always clk = ~clk;', 'initial @(posedge clk) $finish;', 'initial y = 1;', 'initial force a = 1;', 'initial begin #5 a = 1; $stop; end'].map(said);
+  });
+  const want = [/^finish 7 ns$/, /^quiet /, /^error 0 3 Time stands still/, /^stop 3 .*no # or @/, /^idle 0 3 .*still waiting/, /^stop 3 y .*must be a reg/, /^stop 3 Not supported: force/, /^stop 5 ns$/];
+  want.forEach((w, i) => expect(r[i]).toMatch(w));
+});
+
 // ---- the page
 const light = (page, name) => page.locator(`[data-light="${name}"]`).evaluate(e => +e.getAttribute('opacity') > 0.5);
 const isLit = (page, name, on = true) => expect.poll(() => light(page, name), { message: `${name} ${on ? 'on' : 'off'}` }).toBe(on);
@@ -127,6 +148,45 @@ test('the phone shows the board or the code @phone', async ({ page, isMobile }) 
   await page.locator('#program').click(); await expect(page.locator('#host')).toBeVisible({ timeout: 15000 }); await page.locator('#strip').getByRole('switch', { name: 'SW9' }).click(); await isLit(page, 'LEDR9'); await expect(part(page, 'SW9')).toHaveAttribute('aria-checked', 'true');
   await page.locator('#strip').getByRole('button', { name: 'KEY3' }).focus(); await page.keyboard.down('Space'); await isLit(page, 'LEDG3'); await page.keyboard.up('Space'); await isLit(page, 'LEDG3', false);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0); await expectCleanText(page); w.done();
+});
+
+// ---- Simulate and the waves
+const ran = (page) => page.locator('#ran'), row = (page, name) => page.locator('.wv-row', { has: page.locator('.wv-name', { hasText: new RegExp(`^${name}(\\[|$)`) }) });
+const simulate = async (page, text) => { await page.locator('#simulate').click(); await expect(ran(page)).toHaveText(text, { timeout: 15000 }); };
+
+test('Simulate runs the testbench and shows its waves and output', async ({ page }) => {
+  const w = watchErrors(page); await page.goto('fpga.html'); await demo(page); await page.locator('#example').selectOption('testbench'); await expect(status(page)).toHaveText(/Press Simulate/);
+  await simulate(page, 'Finished at 1.28 µs'); await expect(page.locator('#out')).toHaveText(/on for 12 of 16 clocks[^]*PASS\n$/); await expect(page.locator('#host')).toBeHidden(); await expect(row(page, 'SW').locator('output')).toHaveText('15'); await expect(page.locator('.wv-group')).toHaveText(['tb_dimmer', 'dut']);
+  // arrow keys go from one change to the next, and the values follow the cursor
+  const wave = page.locator('.wv-canvas'), say = page.locator('#cursor'); await wave.focus(); await page.keyboard.press('Home'); await expect(row(page, 'SW').locator('output')).toHaveText('4'); await page.keyboard.press('ArrowRight'); await expect(say).toHaveText('Cursor at 10 ns. 10 ns from the last one, 1/T = 100 MHz.'); await expect(row(page, 'count').locator('output')).toHaveText('1');
+  // a click close to a change goes exactly to it: SW becomes 12 at 320 ns, a quarter of the way
+  const b = await wave.boundingBox(), at = (await row(page, 'SW').boundingBox()).y + 14; await page.mouse.click(b.x + b.width / 4 + 4, at); await expect(say).toHaveText(/^Cursor at 320 ns\./); await expect(row(page, 'SW').locator('output')).toHaveText('12');
+  await row(page, 'SW').locator('.wv-base').click(); await expect(row(page, 'SW').locator('output')).toHaveText('c'); await row(page, 'SW').locator('.wv-base').click(); await expect(row(page, 'SW').locator('output')).toHaveText('1100');
+  // the picture has the signal colours in it: red for 1 and blue for 0
+  const seen = await wave.evaluate((c) => { const { data } = c.getContext('2d').getImageData(0, 0, c.width, c.height); let red = 0, blue = 0; for (let i = 0; i < data.length; i += 4) { if (data[i] > 200 && data[i + 1] < 90 && data[i + 2] < 90) red++; if (data[i] < 80 && data[i + 2] > 170) blue++; } return red > 200 && blue > 200; }); expect(seen).toBe(true);
+  await page.locator('#signals').click(); await expect(row(page, 'LEDR')).toHaveCount(2); await row(page, 'errors').getByRole('checkbox').uncheck(); await page.locator('#signals').click(); await expect(row(page, 'errors')).toHaveCount(0); await expect(row(page, 'LEDR')).toHaveCount(1);
+  const [file] = await Promise.all([page.waitForEvent('download'), page.locator('#picture').click()]); expect(file.suggestedFilename()).toBe('tb_dimmer.png');
+  // the same files go on the board, and the choices are still there after a reload
+  await page.locator('#program').click(); await expect(speed(page)).toHaveText(/^dimmer/, { timeout: 15000 }); await expect(page.locator('#host')).toBeVisible(); await expect(page.locator('.wv-canvas')).toBeHidden(); await page.reload(); await demo(page);
+  await page.locator('#side').getByRole('button', { name: 'Waves' }).click(); await expect(page.locator('#noWaves')).toBeVisible(); await simulate(page, 'Finished at 1.28 µs'); await expect(row(page, 'errors')).toHaveCount(0); await expect(row(page, 'SW').locator('output')).toHaveText('1111');
+  await page.locator('#code').press('End'); await page.keyboard.type(' '); await expect(ran(page)).toHaveText(/code has changed since$/); await expectCleanText(page); w.done();
+});
+
+test('no testbench, a broken one, two of them and one without an end', async ({ page }) => {
+  const DUT = 'module inv(input [17:0] SW, output [17:0] LEDR);\nassign LEDR = ~SW;\nendmodule', tb = (name, body) => `module ${name};\nreg [17:0] SW = 0; wire [17:0] LEDR;\ninv u(SW, LEDR);\n${body}\nendmodule`, code = page.locator('#code');
+  await openWith(page, 'fpga.html', design({ 'inv.v': DUT })); await demo(page); await page.locator('#simulate').click(); await expect(status(page)).toHaveText('There is no testbench here'); await expect(page.locator('#notes')).toHaveText(/module without ports/); await expect(page.locator('#host')).toBeVisible();
+  page.once('dialog', d => d.accept('tb.v')); await page.locator('#add').click(); await code.fill(tb('tb', 'initial begin #5 SV = 1; $finish; end')); await expect(status(page)).toHaveText('The testbench has an error'); await expect(page.locator('#gutter .error')).toHaveText('4');
+  await page.locator('#program').click(); await expect(speed(page)).toHaveText(/^inv/, { timeout: 15000 }); await isLit(page, 'LEDR0'); // the design itself is fine
+  await page.locator('#simulate').click(); await expect(status(page)).toHaveText('The code has an error'); await code.fill(tb('tb', 'reg clk = 0;\nalways #5 clk = ~clk;\nalways @(posedge clk) SW <= SW + 1;')); await simulate(page, /^Paused at .* only clocks are left$/); const first = await row(page, 'SW').locator('output').textContent();
+  await page.locator('#goOn').click(); await expect(row(page, 'SW').locator('output')).not.toHaveText(first); await expect(ran(page)).toHaveText(/^Paused/);
+  await code.fill(tb('tb', 'reg clk = 0;\nalways #5 clk = ~clk;\ninitial #900000000 $finish;')); await page.locator('#simulate').click(); await page.locator('#halt').click(); await expect(ran(page)).toHaveText(/^Stopped at/); await expect(page.locator('#halt')).toBeHidden();
+  await code.fill(tb('one', 'initial #5 $finish;') + '\n' + tb('two', 'initial #8 $finish;')); await simulate(page, 'Finished at 5 ns'); await page.locator('#benches').selectOption('two'); await expect(ran(page)).toHaveText('Finished at 8 ns');
+});
+
+test('the phone shows the waves in a tab of their own @phone', async ({ page, isMobile }) => {
+  if (!isMobile) await page.setViewportSize({ width: 390, height: 844 }); const w = watchErrors(page); await page.goto('fpga.html'); await demo(page); await page.getByRole('tab', { name: 'Waves' }).click(); await expect(page.locator('#noWaves')).toBeVisible();
+  await page.getByRole('tab', { name: 'Code' }).click(); await page.locator('#example').selectOption('testbench'); await simulate(page, 'Finished at 1.28 µs'); await expect(page.getByRole('tab', { name: 'Waves' })).toHaveAttribute('aria-selected', 'true'); await expect(page.locator('#code')).toBeHidden();
+  const b = await page.locator('.wv-canvas').boundingBox(); expect(b.width).toBeGreaterThan(200); expect(b.height).toBeGreaterThan(300); expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0); await expectCleanText(page); w.done();
 });
 
 test('the breadboard next to it still fits its window', async ({ page }) => {

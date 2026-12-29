@@ -1,0 +1,15 @@
+{
+ "fpga-bench.v": {
+  "files": [
+   "fpga-bench.v",
+   "m.hex"
+  ],
+  "text": "[   abc] [abc] [       abc]\n11101000\n2000 busy 0 n=0\n30000 bus 5a\n40000 bus zz\n50000 bus 80\n60000 bus zz\n70000 bus 00\nm[0]=00\n76000 bus zz\n80000 bus 5a\nm[3]=5a\n86000 bus zz\n90000 bus 66\nm[6]=66\n96000 bus zz\n100000 bus 80\nm[9]=80\n106000 bus XX\nclash 0x0xx1x1\n107000 bus zz\nfree zzzzzzzz\n115000 busy 1 n=5\n165000 busy 0 n=0\n170000 took 6\n174000 v=000 s=0 co=0\n184000 v=001 s=1 co=0\n202000 v=011 s=1 co=1\n204000 v=011 s=0 co=1\n212000 v=100 s=1 co=1\n214000 v=100 s=1 co=0\n224000 v=101 s=0 co=1\n244000 v=111 s=1 co=1\nfound at 7\n275000 clocks\n275000 after race\n280000 low\nerrors 0\n284000 283.500000\n"
+ },
+ "fpga-bench.sv": {
+  "files": [
+   "fpga-bench.sv"
+  ],
+  "text": "k=x y=xxxxxxxx\nk=3 y=0000xxxx\n40 50 q=4\n30 q=7 full=1\n90 q=0 hits=2 st=2\nfib 144\n0 -56 4464 1099511627776\n0 1 3 4 \na 180\nany 180\nnone 180\nbg 187\nb 190\n    A\n"
+ }
+}

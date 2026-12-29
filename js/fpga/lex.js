@@ -91,7 +91,7 @@ export function tokens(file, text, env) {
       macros.set(m[1], { args: m[2] ? m[3].split(',').map(s => s.trim()) : null, text: m[4] }); return;
     }
     if (word === 'undef') { macros.delete(restOfLine().trim()); return; }
-    if (word === 'timescale') { const from = line, m = restOfLine().match(/^\s*(\d+)\s*([munpf]?s)\s*\/\s*(\d+)\s*([munpf]?s)/); if (!m) fail('Write `timescale 1ns/1ps.', from); out.push({ t: 'timescale', v: [m[1] + m[2], m[3] + m[4]], file, line }); return; }
+    if (word === 'timescale') { const from = line, m = restOfLine().match(/^\s*(\d+)\s*([munpf]?s)\s*\/\s*(\d+)\s*([munpf]?s)/); if (!m) fail('Write `timescale 1ns/1ps.', from); if (![m[1], m[3]].every(n => /^10?0?$/.test(n))) fail('A `timescale takes 1, 10 or 100 of a unit.', from); out.push({ t: 'timescale', v: [m[1] + m[2], m[3] + m[4]], file, line }); return; }
     if (word === 'include') {
       const from = line, name = restOfLine().match(/"([^"]+)"/)?.[1]?.split(/[\\/]/).pop(), other = name && env.files.get(name);
       if (other === undefined) fail(`${name ? name + ' is' : 'The file to include is'} not open in this project. Add it as another file.`, from);

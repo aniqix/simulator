@@ -8,10 +8,11 @@ import { wideButton } from './shared/wide.js';
 import { FpgaBoard } from './fpga/board.js';
 import { PINS, PARTS, pinOf } from './fpga/pins.js';
 import { EXAMPLES, DEMO } from './fpga/examples.js';
+import { Waves } from './fpga/waves.js';
 
 mountChrome('fpga');
 
-const STORE = 'bn-fpga', NAME = /^[^\\/:*?"<>|\x00-\x1f]{1,56}\.(v|sv|vh|svh|txt)$/i, WAIT = 15000;
+const STORE = 'bn-fpga', NAME = /^[^\\/:*?"<>|\x00-\x1f]{1,56}\.(v|sv|vh|svh|txt|hex|mem)$/i, WAIT = 15000;
 const code = $('#code'), gutter = $('#gutter'), notesBox = $('#notes'), status = $('#status'), tabs = $('#files'), pick = $('#example'), back = $('#back'), topBox = $('#top'), go = $('#program'), info = $('#info'), speed = $('#speed'), hint = $('#hint'), main = $('main');
 
 /** A design that was saved, shared or imported, checked before it is used. */
@@ -21,7 +22,8 @@ function clean(x) {
 }
 let saved = {}; try { saved = JSON.parse(localStorage.getItem(STORE)) || {}; } catch { /* unreadable, start fresh */ }
 let d = clean(saved) ?? clean(EXAMPLES[0]), mine = clean(saved.mine), flash = clean(saved.flash), open = saved.open in d.files ? saved.open : Object.keys(d.files)[0];
-const keep = () => { try { localStorage.setItem(STORE, JSON.stringify({ ...d, open, mine, flash })); } catch { toast('This browser has no room left to save your code. Save the files to the computer.', 'bad'); } };
+const paths = (l) => (Array.isArray(l) ? l.filter(p => typeof p === 'string').slice(-400) : []), wave = { on: paths(saved.wave?.on), off: paths(saved.wave?.off), base: Object.fromEntries(Object.entries(saved.wave?.base ?? {}).filter(([, b]) => b === 'h' || b === 'b').slice(-400)) };
+const keep = () => { try { localStorage.setItem(STORE, JSON.stringify({ ...d, open, mine, flash, wave })); } catch { toast('This browser has no room left to save your code. Save the files to the computer.', 'bad'); } };
 const ready = [...EXAMPLES.map(e => e.files), DEMO].map(f => JSON.stringify(f)), edited = () => !ready.includes(JSON.stringify(d.files)) && Object.values(d.files).some(t => t.trim());
 const say = (t) => { status.textContent = t; };
 
@@ -36,7 +38,7 @@ function ask(w, m, type) {
   });
 }
 let checker = null, asked = 0;
-async function check({ files, top }) { const w = checker ??= spawn(), r = await ask(w, { type: 'check', id: ++asked, files, top }, 'checked'); if (r.dead && checker === w) checker = null; return { ...r, ok: !r.choose && !r.notes.some(n => n.kind === 'error') }; }
+async function check({ files, top }) { const w = checker ??= spawn(), r = await ask(w, { type: 'check', id: ++asked, files, top }, 'checked'); if (r.dead && checker === w) checker = null; return { ...r, ok: !r.choose && !r.notes.some(n => n.kind === 'error' && !n.bench) }; }
 
 let chip = null, live = null, on = true, run = true, keys = 0, paused = false, turn = 0, loading = false, heard = 0, onBoard = '';
 const inputs = () => ({ sw: d.sw, key: 15 & ~keys }), feed = () => chip?.postMessage({ type: 'input', inputs: inputs() }), hold = () => chip?.postMessage({ type: 'pause', on: paused || document.hidden });
@@ -96,8 +98,9 @@ const paintSwitches = () => { for (let n = 0; n < 18; n++) put(`SW${n}`, !!(d.sw
 
 /** The first lines of the code, as the little picture in the project list. */
 const thumb = ({ files }) => { const esc = (s) => s.replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`), rows = Object.values(files).join('\n').split('\n').filter(l => l.trim()).slice(0, 9); return 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 100"><rect width="160" height="100" fill="#edefe4"/><g font-family="monospace" font-size="8" fill="#2b3322" xml:space="preserve">${rows.map((l, i) => `<text x="6" y="${13 + i * 10}">${esc(l.slice(0, 32))}</text>`).join('')}</g></svg>`); };
-$('#tools').append(el('div', { class: 'stage-toolbar' }, el('div', { class: 'tool-group' }, pauseBtn, stepBtn), el('div', { class: 'tool-group' }, tool(icon('zoomOut'), 'Zoom out', () => board.zoom(1.3)), tool(icon('zoomIn'), 'Zoom in', () => board.zoom(1 / 1.3)), tool(icon('focus'), 'Show the whole board', () => board.fit())),
-  el('div', { class: 'tool-group' }, projectsButton({ kind: 'fpga', noun: 'design', example: 'Traffic light', getData: () => d, loadData: (x) => { const c = clean(x); if (c) use(c, '', true); else toast('There is no Verilog code in that project.', 'bad'); }, thumb, isEmpty: () => !edited() }), tool(SHARE_ICON + '<span>Share</span>', 'Send this design to a friend as a link', () => shareCircuit({ v: 1, files: d.files, top: d.top, sw: d.sw }, 'My FPGA design', 'design'), { class: 'tb-share' })), el('div', { class: 'tool-group' }, wideButton(board.svg, () => board.fit()))));
+const picture = () => (main.dataset.view === 'waves' ? waves : board), fitBtn = tool(icon('focus'), '', () => picture().fit());
+$('#tools').append(el('div', { class: 'stage-toolbar' }, el('div', { class: 'tool-group fp-clock' }, pauseBtn, stepBtn), el('div', { class: 'tool-group' }, tool(icon('zoomOut'), 'Zoom out', () => picture().zoom(1.3)), tool(icon('zoomIn'), 'Zoom in', () => picture().zoom(1 / 1.3)), fitBtn),
+  el('div', { class: 'tool-group' }, projectsButton({ kind: 'fpga', noun: 'design', example: 'Traffic light', getData: () => d, loadData: (x) => { const c = clean(x); if (c) use(c, '', true); else toast('There is no Verilog code in that project.', 'bad'); }, thumb, isEmpty: () => !edited() }), tool(SHARE_ICON + '<span>Share</span>', 'Send this design to a friend as a link', () => shareCircuit({ v: 1, files: d.files, top: d.top, sw: d.sw }, 'My FPGA design', 'design'), { class: 'tb-share' })), el('div', { class: 'tool-group' }, wideButton(board.svg, () => picture().fit()))));
 
 // ---- the editor
 let notes = [], timer = 0, looks = 0;
@@ -117,14 +120,14 @@ function show(r) {
   if (r.tops) { $('#topPick').hidden = r.tops.length < 2; topBox.replaceChildren(...(r.choose ? [el('option', { value: '' }, 'Choose')] : []), ...r.tops.map(n => el('option', { value: n }, n))); topBox.value = r.choose ? '' : r.top ?? ''; }
 }
 function goTo(file, line) { if (file !== open) openFile(file); const rows = code.value.split('\n'), from = rows.slice(0, line - 1).reduce((s, r) => s + r.length + 1, 0); setView('code'); code.focus(); code.setSelectionRange(from, from + (rows[line - 1]?.length ?? 0)); code.scrollTop = Math.max(0, (line - 4) * 20); }
-const errors = (r) => { const n = r.notes.filter(x => x.kind === 'error').length; return n ? 'The code has an error' : r.choose ? 'Choose the top module' : ''; };
-async function look() { const n = ++looks, r = await check(d); if (n !== looks) return; show(r); say(errors(r) || (onBoard ? (onBoard === JSON.stringify([d.files, d.top]) ? 'Running on the board' : 'Changed since the last Program') : '')); }
+const errors = (r) => { const l = r.notes.filter(x => x.kind === 'error'); return l.length ? (l.every(x => x.bench) ? 'The testbench has an error' : 'The code has an error') : r.choose ? 'Choose the top module' : ''; };
+async function look() { paintRan(); const n = ++looks, r = await check(d); if (n !== looks) return; show(r); say(errors(r) || (onBoard ? (onBoard === JSON.stringify([d.files, d.top]) ? 'Running on the board' : 'Changed since the last Program') : '')); }
 
 code.addEventListener('scroll', () => { gutter.scrollTop = code.scrollTop; });
 code.addEventListener('input', () => { d.files[open] = code.value; if (code.value.split('\n').length !== gutter.childElementCount) paintGutter(); clearTimeout(timer); timer = setTimeout(() => { keep(); look(); }, 500); pick.value = ''; });
 code.addEventListener('keydown', (e) => {
   const type = (t) => { e.preventDefault(); document.execCommand('insertText', false, t); }, a = code.selectionStart, start = code.value.lastIndexOf('\n', a - 1) + 1, line = code.value.slice(start, a);
-  if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); program(); } else if (e.key === 'Enter' && !e.isComposing && !e.shiftKey) type('\n' + /^[ \t]*/.exec(line)[0]);
+  if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); if (e.shiftKey) simulate(); else program(); } else if (e.key === 'Enter' && !e.isComposing && !e.shiftKey) type('\n' + /^[ \t]*/.exec(line)[0]);
   else if (e.key === 'Tab' && !e.shiftKey && !e.ctrlKey && !e.altKey) { const part = code.value.slice(start, code.selectionEnd); if (code.value.slice(a, code.selectionEnd).includes('\n')) { code.setSelectionRange(start, code.selectionEnd); type(part.replace(/^(?=.)/gm, '    ')); code.setSelectionRange(start, code.selectionStart); } else type(' '.repeat(4 - line.length % 4)); }
 });
 addEventListener('pagehide', keep);
@@ -135,7 +138,7 @@ function use(next, text, sure) {
   d = next; if (mine && JSON.stringify(mine.files) === JSON.stringify(d.files)) mine = null; back.hidden = !mine; notes = []; openFile(Object.keys(d.files)[0]); paintSwitches(); feed(); if (told) tell(told); look().then(() => { if (text && !notes.length) say(text); });
 }
 pick.append(...EXAMPLES.map(e => el('option', { value: e.id }, e.name)), el('option', { value: 'demo' }, 'Factory demo'));
-pick.addEventListener('change', () => { const e = EXAMPLES.find(x => x.id === pick.value); pick.value = ''; use(clean({ files: e?.files ?? DEMO, sw: d.sw }), `${e?.about ?? 'The design a new board starts with.'} Press Program to run it.`); });
+pick.addEventListener('change', () => { const e = EXAMPLES.find(x => x.id === pick.value); pick.value = ''; use(clean({ files: e?.files ?? DEMO, sw: d.sw }), `${e?.about ?? 'The design a new board starts with.'} Press ${e?.press ?? 'Program'} to run it.`); });
 back.addEventListener('click', () => { const m = mine; mine = null; use(m, ''); });
 topBox.addEventListener('change', () => { d.top = topBox.value; keep(); look(); });
 
@@ -161,9 +164,35 @@ async function program() {
 }
 go.addEventListener('click', program);
 
-// a phone shows the board or the code
-function setView(v) { main.dataset.view = v; for (const b of $$('#views button')) b.setAttribute('aria-selected', String(b.dataset.view === v)); }
-$$('#views button').forEach(b => b.addEventListener('click', () => setView(b.dataset.view)));
+// ---- Simulate: a testbench runs in its own worker and fills the waves
+const ranBox = $('#ran'), out = $('#out'), outBox = $('#outBox'), benchBox = $('#benches'), cursor = $('#cursor'), sim = $('#simulate'), haltBtn = $('#halt'), onBtn = $('#goOn'), HOW = 'Pick a time on the waves to read all values there. A second pick measures the time between the two.';
+const waves = new Waves($('#wave'), cursor, wave, keep); let bench = null, ran = '', ranText = '', chosen = '';
+const paintRan = () => { ranBox.textContent = ranText + (ran && ranText && ran !== JSON.stringify(d.files) ? '. The code has changed since' : ''); }, tellRan = (t) => { ranText = t; paintRan(); };
+const busy = (on) => { haltBtn.hidden = !on; if (on) onBtn.hidden = true; };
+function simulate() {
+  clearTimeout(timer); looks++; keep(); bench?.terminate(); const w = bench = new Worker(new URL('./fpga/bench.js', import.meta.url), { type: 'module' }); ran = JSON.stringify(d.files); out.textContent = ''; say(''); tellRan('Building'); busy(true);
+  w.addEventListener('message', ({ data }) => { if (bench === w) hearBench(data); }); w.addEventListener('error', (e) => { e.preventDefault(); if (bench === w) hearBench({ type: 'end', state: 'bad', notes: [{ kind: 'error', text: `The simulator itself failed here${e.message ? `: ${e.message}` : ''}.` }] }); }); w.postMessage({ type: 'run', files: { ...d.files }, top: chosen, near: open });
+}
+function hearBench(m) {
+  if (m.benches) { $('#benchPick').hidden = m.benches.length < 2; benchBox.replaceChildren(...m.benches.map(n => el('option', { value: n }, n))); if (m.top) benchBox.value = m.top; }
+  if (m.text) { out.append(m.text); outBox.hidden = false; out.scrollTop = out.scrollHeight; } if (m.type === 'begin') { $('#noWaves').hidden = true; outBox.hidden = true; setView('waves'); tellRan('Running'); return; } if (m.type === 'time') { tellRan(`Running, ${m.at}`); return; }
+  busy(false); show(m); const { at } = m; onBtn.hidden = !['quiet', 'stop', 'halt'].includes(m.state);
+  tellRan({ finish: `Finished at ${at}`, stop: `Stopped at ${at} by $stop`, idle: `Ended at ${at}, nothing more can happen`, quiet: `Paused at ${at}. There is no $finish and only clocks are left`, halt: `Stopped at ${at}`, full: `Stopped at ${at}, too many changes to keep`, error: `Stopped at ${at} by an error`, none: 'There is no testbench here', bad: 'The code has an error' }[m.state] + (!m.waves && waves.data ? '. These waves are from the run before' : ''));
+  if (!m.waves) { outBox.hidden = true; say(m.state === 'none' ? 'There is no testbench here' : errors(m)); if (phone.matches) setView('code'); return; } for (const id of ['wave', 'cursor', 'signals', 'picture']) $(`#${id}`).hidden = false; cursor.textContent = HOW; waves.show(m.waves); if (m.state === 'error') say(ranText);
+}
+sim.addEventListener('click', simulate); benchBox.addEventListener('change', () => { chosen = benchBox.value; simulate(); });
+haltBtn.addEventListener('click', () => { const w = bench; w.postMessage({ type: 'stop' }); setTimeout(() => { if (bench === w && !haltBtn.hidden) { w.terminate(); bench = null; busy(false); tellRan('Stopped'); } }, 3000); });
+onBtn.addEventListener('click', () => { busy(true); tellRan('Running'); bench.postMessage({ type: 'on' }); });
+$('#signals').addEventListener('click', (e) => { const on = !waves.edit; e.currentTarget.setAttribute('aria-pressed', String(on)); e.currentTarget.textContent = on ? 'Done' : 'Signals'; waves.setEdit(on); });
+$('#picture').addEventListener('click', async () => { const a = el('a', { href: URL.createObjectURL(await waves.picture()), download: `${waves.data.top}.png` }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); });
+
+// the board or the waves; a phone shows the code in the same place too
+const phone = matchMedia('(max-width: 760px)');
+function setView(v) {
+  if (v === 'code' && !phone.matches) return; main.dataset.view = v; for (const b of $$('#views button')) b.setAttribute('aria-selected', String(b.dataset.view === v)); for (const b of $$('#side button')) b.setAttribute('aria-pressed', String((b.dataset.view === 'waves') === (v === 'waves')));
+  fitBtn.title = v === 'waves' ? 'Show the whole run' : 'Show the whole board'; fitBtn.setAttribute('aria-label', fitBtn.title);
+}
+$$('#views button, #side button').forEach(b => b.addEventListener('click', () => setView(b.dataset.view))); setView('board');
 
 paintPause(); put('power', true); put('mode', true); for (let n = 0; n < 4; n++) put(`KEY${n}`, false); board.lamp('poweron', true); paintSwitches(); back.hidden = !mine; info.textContent = 'Pick any part of the board to see its name and pin.'; openFile(open); wake();
 const sent = await takeSharedCircuit(), shared = clean(sent); if (shared) use(shared, 'Opened the shared design. Press Program to run it.'); else { if (sent) toast('That link does not hold a design for this board.', 'bad'); look(); }

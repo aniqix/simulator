@@ -7,7 +7,7 @@ const GATES = new Set(['and', 'nand', 'or', 'nor', 'xor', 'xnor', 'buf', 'not', 
 const LEVEL = { '||': 1, '&&': 2, '|': 3, '^': 4, '~^': 4, '^~': 4, '&': 5, '==': 6, '!=': 6, '===': 6, '!==': 6, '<': 7, '<=': 7, '>': 7, '>=': 7, '<<': 8, '>>': 8, '<<<': 8, '>>>': 8, '+': 9, '-': 9, '*': 10, '/': 10, '%': 10, '**': 11 };
 const UNARY = new Set(['+', '-', '!', '~', '&', '~&', '|', '~|', '^', '~^', '^~']);
 const NO = { specify: 'specify blocks', primitive: 'user-defined primitives', table: 'user-defined primitives', defparam: 'defparam. Set the value with #( ) where the module is placed', struct: 'struct', union: 'union', interface: 'interfaces', class: 'classes', package: 'packages', import: 'packages', program: 'program blocks',
-  assert: 'assertions', foreach: 'foreach loops', nmos: 'transistor switches', pmos: 'transistor switches', cmos: 'transistor switches', tran: 'transistor switches', trireg: 'trireg nets', event: 'named events', force: 'force', release: 'release', deassign: 'deassign' };
+  assert: 'assertions', foreach: 'foreach loops', nmos: 'transistor switches', pmos: 'transistor switches', cmos: 'transistor switches', tran: 'transistor switches', trireg: 'trireg nets', force: 'force', release: 'release', deassign: 'deassign' };
 
 /** Parses the files { name: text } and returns { modules: Map, order, included }. Throws VerilogError. */
 export function parse(files) {
@@ -101,7 +101,7 @@ class Parser {
       m.ports.push({ ...at, name, ...last, init });
     } while (this.eat(','));
   }
-  portType(dir) { let net = null; if (this.p.t === 'kw' && NETS.has(this.p.v)) { net = this.p.v; this.i++; } const type = this.type(true); if (type.base === 'real') this.fail('A port cannot be real.'); return { type, reg: !net && (!!type.base || !!type.named) && dir === 'output' }; }
+  portType(dir) { let net = null; if (this.p.t === 'kw' && NETS.has(this.p.v)) { net = this.p.v; if (net !== 'wire' && net !== 'tri') this.fail(`Not supported: a ${net} port. Use a wire.`); this.i++; } const type = this.type(true); if (type.base === 'real') this.fail('A port cannot be real.'); return { type, reg: !net && (!!type.base || !!type.named) && dir === 'output' }; }
 
   // ---- what may stand inside a module
   item(out, m) {
@@ -113,6 +113,7 @@ class Parser {
       if (v === 'parameter' || v === 'localparam') { let last = null; do { last = this.param(last); if (v === 'localparam') last.local = true; out.push({ k: 'param', ...last }); } while (this.eat(',')); this.need(';'); return; }
       if (NETS.has(v)) { this.i++; const type = this.netType(), delay = this.delay(); return this.declare(out, { net: v, type, delay }, at); }
       if (v in VARS || v === 'real' || v === 'realtime' || v === 'var' || v === 'const') { if (v === 'var' || v === 'const') this.i++; const type = this.type(); return this.declare(out, { net: null, type }, at); }
+      if (v === 'event') { this.i++; return this.declare(out, { net: null, type: { signed: false, range: null, base: 'event', named: null } }, at); }
       if (v === 'genvar') { this.i++; do out.push({ k: 'genvar', ...this.at(), name: this.name('a genvar') }); while (this.eat(',')); this.need(';'); return; }
       if (v === 'typedef') return this.typedef(out);
       if (v === 'assign') { this.i++; const delay = this.delay(); do { const at = this.at(), lhs = this.primary(); this.need('=', 'in this assign'); out.push({ k: 'assign', ...at, lhs, rhs: this.expr(), delay }); } while (this.eat(',')); this.need(';', 'after the assign'); return; }
@@ -185,19 +186,21 @@ class Parser {
   // ---- functions and tasks
   func() {
     const at = this.at(); this.i++; const auto = this.eat('automatic') || (this.eat('static'), false), isVoid = this.eat('void'), type = isVoid ? null : this.funcType(), name = this.name('a function'), args = this.args(at), decls = [], body = []; this.need(';', 'after the function header');
-    this.locals(decls, args); while (!this.is('endfunction')) { if (this.p.t === 'eof' || this.is('endmodule')) this.fail('This function is never closed. Add endfunction.', at); body.push(this.stmt()); } this.i++; this.label();
+    this.locals(decls, args); body.push(...this.starts(decls)); while (!this.is('endfunction')) { if (this.p.t === 'eof' || this.is('endmodule')) this.fail('This function is never closed. Add endfunction.', at); body.push(this.stmt()); } this.i++; this.label();
     if (!args.length && !isVoid && !this.sv) this.fail(`Function ${name} needs at least one input.`, at);
     return { k: isVoid ? 'task' : 'func', ...at, name, type, auto, args, decls, body: { k: 'block', ...at, decls: [], body } };
   }
   funcType() { const t = this.type(true); return t; }
   task() {
     const at = this.at(); this.i++; const auto = this.eat('automatic') || (this.eat('static'), false), name = this.name('a task'), args = this.args(at), decls = [], body = []; this.need(';', 'after the task header');
-    this.locals(decls, args); while (!this.is('endtask')) { if (this.p.t === 'eof' || this.is('endmodule')) this.fail('This task is never closed. Add endtask.', at); body.push(this.stmt()); } this.i++; this.label(); return { k: 'task', ...at, name, auto, args, decls, body: { k: 'block', ...at, decls: [], body } };
+    this.locals(decls, args); body.push(...this.starts(decls)); while (!this.is('endtask')) { if (this.p.t === 'eof' || this.is('endmodule')) this.fail('This task is never closed. Add endtask.', at); body.push(this.stmt()); } this.i++; this.label(); return { k: 'task', ...at, name, auto, args, decls, body: { k: 'block', ...at, decls: [], body } };
   }
   args() {
     const l = []; if (!this.eat('(')) return l; if (this.eat(')')) return l; let last = { dir: 'input', type: { signed: false, range: null, base: null } };
     do { const at = this.at(), dir = ['input', 'output', 'inout'].find(d => this.eat(d)); if (dir || this.p.t !== 'id' || this.types.has(this.p.v)) last = { dir: dir ?? last.dir, type: this.type(true) }; l.push({ ...at, ...last, name: this.name('an argument') }); } while (this.eat(',')); this.need(')', 'after the arguments'); return l;
   }
+  /** int n = 1; at the top of a function or task gives n that value at every call. */
+  starts(decls) { return decls.filter(d => d.init).map(({ file, line, name, init }) => ({ k: 'asg', nb: false, file, line, lhs: { k: 'id', name, file, line }, rhs: init, delay: null })); }
   /** Declarations at the top of a function, task or named block. */
   locals(decls, args) {
     for (;;) {
@@ -219,7 +222,11 @@ class Parser {
         while (!this.is('end')) { if (this.p.t === 'eof' || ['endmodule', 'endcase', 'endfunction', 'endtask', 'always', 'initial', 'assign'].some(w => this.is(w))) this.fail('This begin is never closed. Add end.', at); body.push(this.stmt()); if (this.sv) this.locals(decls); }
         this.i++; this.label(); return { k: 'block', ...at, name, decls, body };
       }
-      case 'fork': this.fail('Not supported: fork and join.');
+      case 'fork': {
+        this.i++; const name = this.eat(':') ? this.name('this block') : null, decls = [], body = []; this.locals(decls); const end = () => ['join', 'join_any', 'join_none'].includes(this.p.v);
+        while (!end()) { if (this.p.t === 'eof' || ['endmodule', 'end', 'endtask'].some(w => this.is(w))) this.fail('This fork is never closed. Add join.', at); body.push(this.stmt()); } const how = this.p.v; if (how !== 'join' && !this.sv) this.fail(`${how} is SystemVerilog. Rename the file so that it ends in .sv.`);
+        this.i++; this.label(); return { k: 'block', ...at, name, decls, body: [{ k: 'fork', ...at, how, body }] };
+      }
       case 'unique': case 'unique0': case 'priority': this.i++; return this.stmt();
       case 'if': { this.i++; this.need('(', 'after if'); const c = this.expr(); this.need(')', 'after the condition'); const a = this.stmt(); return { k: 'if', ...at, c, a, b: this.eat('else') ? this.stmt() : null }; }
       case 'case': case 'casez': case 'casex': {
@@ -237,7 +244,7 @@ class Parser {
       case 'repeat': { this.i++; this.need('('); const n = this.expr(); this.need(')'); return { k: 'repeat', ...at, n, body: this.stmt() }; }
       case 'forever': this.i++; return { k: 'while', ...at, c: null, body: this.stmt() };
       case 'wait': { this.i++; if (this.is('fork')) this.fail('Not supported: fork and join.'); this.need('('); const c = this.expr(); this.need(')'); return { k: 'wait', ...at, c, body: this.stmt() }; }
-      case 'disable': { this.i++; const name = this.name('a block'); this.need(';'); return { k: 'disable', ...at, name }; }
+      case 'disable': { this.i++; if (this.is('fork')) this.fail('Not supported: disable fork. Give the block a name and disable that.'); const name = this.name('a block'); this.need(';'); return { k: 'disable', ...at, name }; }
       case 'return': { this.i++; const e = this.is(';') ? null : this.expr(); this.need(';'); return { k: 'return', ...at, e }; }
       case 'break': case 'continue': this.i++; this.need(';'); return { k: v, ...at };
       case 'assign': this.fail('Not supported: assign inside a block. Write the value with = or <=.');
@@ -245,9 +252,9 @@ class Parser {
       default: if (NO[v]) this.fail(`Not supported: ${NO[v]}.`); if (v === 'endmodule' || v === 'always' || v === 'assign') this.fail(`A statement is missing before ${v}.`); this.fail(`${v} cannot stand inside a block.`);
     }
     if (this.eat(';')) return { k: 'null', ...at };
-    if (this.is('#')) { const d = this.delay(); return { k: 'delay', ...at, d, body: this.eat(';') ? null : this.stmt() }; }
+    if (this.is('#')) { const d = this.delay(); if (d.more) this.fail('A # in a block takes one time.', at); return { k: 'delay', ...at, d, body: this.eat(';') ? null : this.stmt() }; }
     if (this.is('@')) { const ev = this.events(); return { k: 'event', ...at, ev, body: this.eat(';') ? null : this.stmt() }; }
-    if (this.is('->')) this.fail('Not supported: named events.');
+    if (this.eat('->')) { const e = this.primary(); this.need(';', 'after this event'); return { k: 'asg', event: true, nb: false, ...at, lhs: e, rhs: { k: 'un', op: '~', a: e, ...at }, delay: null }; }
     if (p.t === 'sys') { this.i++; const args = []; if (this.eat('(')) { if (!this.is(')')) do args.push(this.is(',') || this.is(')') ? null : this.expr()); while (this.eat(',')); this.need(')', `after ${v}`); } this.need(';', `after ${v}`); return { k: 'sys', ...at, name: v, args }; }
     if (this.eat('++') || this.eat('--')) { const op = this.l[this.i - 1].v[0], lhs = this.primary(); this.need(';'); return this.bump(at, lhs, op); }
     if (p.t !== 'id' && !this.is('{')) this.fail(`Expected a statement before ${this.show()}.`);
@@ -255,6 +262,7 @@ class Parser {
     const lhs = this.primary();
     if (lhs.k === 'call') { this.need(';', `after ${lhs.name}`); return { k: 'call', ...at, name: lhs.name, args: lhs.args }; }
     if (lhs.k === 'id' && this.is(';')) { this.i++; return { k: 'call', ...at, name: lhs.name, args: [] }; }
+    if (lhs.k === 'dot' && (this.is('(') || this.is(';'))) this.fail('Not supported: calling a task of another module.');
     const s = this.assignTail(at, lhs); this.need(';', 'after this statement'); return s;
   }
   bump(at, lhs, op) { return { k: 'asg', nb: false, ...at, lhs, rhs: { k: 'bin', op, a: lhs, b: { k: 'num', a: 1n, b: 0n, w: 32, s: true, ...at }, ...at }, delay: null }; }
@@ -267,7 +275,8 @@ class Parser {
   }
   step(first) { const at = this.at(); if (this.eat('++') || this.eat('--')) { const op = this.l[this.i - 1].v[0]; return this.bump(at, this.primary(), op); } const lhs = this.primary(); if (lhs.k !== 'id') this.fail('A loop must count with a plain variable.', at); const s = this.assignTail(at, lhs); if (s.nb) this.fail(`Use = here, not <=${first ? '' : ', in the loop step'}.`, at); return s; }
   caseLabels() { if (this.eat('default')) { this.eat(':'); return null; } const l = []; do l.push(this.expr()); while (this.eat(',')); this.need(':', 'after the case value'); return l; }
-  delay() { if (!this.eat('#')) return null; if (this.eat('(')) { const e = this.expr(); while (this.eat(',') || this.eat(':')) this.expr(); this.need(')'); return e; } const p = this.p; if (p.t === 'num' || p.t === 'real' || p.t === 'id') return this.primary(); this.fail('A delay needs a number after #.'); }
+  /** #5, #(2, 5) for rise and fall, #(1:2:3) for the middle one. */
+  delay() { if (!this.eat('#')) return null; if (this.eat('(')) { const l = []; do { let e = this.expr(); if (this.eat(':')) { e = this.expr(); this.need(':'); this.expr(); } l.push(e); } while (this.eat(',')); this.need(')'); return l.length > 1 ? { ...l[0], more: l.slice(1) } : l[0]; } const p = this.p; if (p.t === 'num' || p.t === 'real' || p.t === 'id') return this.primary(); this.fail('A delay needs a number after #.'); }
   /** After @: '*' or a list of { edge, e }. */
   events() {
     this.need('@'); if (this.eat('*')) return '*'; if (!this.is('(')) { if (this.p.t !== 'id') this.fail('Write @(posedge clk) or @(*).'); return [{ ...this.at(), edge: null, e: this.primary() }]; } this.need('('); if (this.eat('*')) { this.need(')'); return '*'; }

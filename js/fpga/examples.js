@@ -67,6 +67,59 @@ module lcd_text (
 endmodule
 `;
 
+const DIMMER = `// SW3 to SW0 set how bright LEDR0 is. The light is on for SW out of every 16 clocks,
+// far too fast for the eye to see it blink.
+module dimmer (
+    input            CLOCK_50,
+    input      [3:0] SW,
+    output     [0:0] LEDR
+);
+    reg [3:0] count = 0;
+
+    always @(posedge CLOCK_50)
+        count <= count + 1;
+
+    assign LEDR[0] = (count < SW);
+endmodule
+`, TB_DIMMER = `// Counts how many clocks out of 16 the light is on, for a few switch settings.
+\`timescale 1ns/1ns
+module tb_dimmer;
+    reg        CLOCK_50 = 0;
+    reg  [3:0] SW = 0;
+    wire [0:0] LEDR;
+    integer    on, errors = 0;
+
+    dimmer dut (.CLOCK_50(CLOCK_50), .SW(SW), .LEDR(LEDR));
+
+    always #10 CLOCK_50 = ~CLOCK_50;      // 20 ns for one clock, so 50 MHz
+
+    task check(input [3:0] level);
+        begin
+            SW = level;
+            on = 0;
+            repeat (16) begin
+                @(negedge CLOCK_50);      // read halfway between two rising edges
+                if (LEDR[0]) on = on + 1;
+            end
+            $display("%0t ns: SW = %0d, on for %0d of 16 clocks", $time, SW, on);
+            if (on != level) begin
+                errors = errors + 1;
+                $display("FAIL");
+            end
+        end
+    endtask
+
+    initial begin
+        check(4);
+        check(12);
+        check(0);
+        check(15);
+        if (errors == 0) $display("PASS");
+        $finish;
+    end
+endmodule
+`;
+
 export const EXAMPLES = [
   { id: 'switches', name: 'Switches and lights', about: 'Each switch drives the red light above it.', files: { 'switches.v': `// Each switch drives the red light above it, each key a green light.
 module switches (
@@ -138,6 +191,7 @@ module lcd_top (
     lcd_text text (.clk(CLOCK_50), .data(LCD_DATA), .en(LCD_EN), .rs(LCD_RS));
 endmodule
 `, 'lcd_text.v': lcdText('Hello', 'from Verilog') } },
+  { id: 'testbench', name: 'Testbench', about: 'A dimmer for LEDR0 and a testbench that checks it.', press: 'Simulate', files: { 'dimmer.v': DIMMER, 'tb_dimmer.v': TB_DIMMER } },
 ];
 
 /** What a new board shows: lights that run, one digit on every display, and a greeting. */

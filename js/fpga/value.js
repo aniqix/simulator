@@ -6,7 +6,10 @@ export const allX = (w, s = false) => ({ a: ones(w), b: ones(w), w, s });
 /** The number a value stands for, or null when a bit is x or z. */
 export const num = (v) => (v.b ? null : v.s ? BigInt.asIntN(v.w, v.a) : v.a);
 /** True, false or null for unknown. */
-export const truth = (v) => (v.a & ~v.b ? true : v.b ? null : false);
+export const truth = (v) => (v.real !== undefined ? v.real !== 0 : v.a & ~v.b ? true : v.b ? null : false);
+
+/** A real number to the nearest whole one, halves away from zero. */
+export const nearest = (x) => (Number.isFinite(x) ? BigInt(x < 0 ? -Math.round(-x) : Math.round(x)) : 0n);
 
 export function resize(v, w, signed) {
   if (w === v.w) return { ...v, s: signed };
@@ -65,3 +68,10 @@ export const join = (l) => l.reduce((r, x) => ({ a: (r.a << BigInt(x.w)) | x.a, 
 /** cond ? x : y with an unknown condition keeps the bits both sides agree on. */
 export const merge = (x, y) => { const same = ~(x.a ^ y.a) & ~(x.b ^ y.b) & ~x.b, u = ones(x.w) & ~same; return { a: (x.a & same) | u, b: u, w: x.w, s: x.s }; };
 export const text = (s) => { const n = Math.max(1, s.length); let a = 0n; for (const c of s) a = (a << 8n) | BigInt(c.charCodeAt(0) & 255); return val(a, 8 * n); };
+
+// ---- how a value is written, the same for $display and for the waves
+export const decimal = (v) => (!v.b ? String(num(v)) : v.b === ones(v.w) && (v.a === v.b || !v.a) ? (v.a ? 'x' : 'z') : v.a & v.b ? 'X' : 'Z');
+/** Digits of n bits each: 4 for hexadecimal, 1 for binary. */
+export function digits(v, n) { let s = ''; for (let i = 0; i < v.w; i += n) { const d = slice(v, i, Math.min(n, v.w - i)), all = ones(d.w); s = (!d.b ? d.a.toString(16) : d.b === all && d.a === all ? 'x' : d.b === all && !d.a ? 'z' : d.a & d.b ? 'X' : 'Z') + s; } return s; }
+/** A time in ticks of 10 to the power of prec seconds, as text: 1250 ps is "1.25 ns". */
+export function time(t, prec, places = 15) { if (!t) return '0'; const k = Math.max(-5, Math.min(0, Math.floor((prec + Math.floor(Math.log10(Math.abs(t)) + 1e-9)) / 3))); return `${Number((t * 10 ** (prec - 3 * k)).toPrecision(places))} ${['s', 'ms', 'µs', 'ns', 'ps', 'fs'][-k]}`; }

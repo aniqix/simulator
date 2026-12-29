@@ -27,7 +27,7 @@ for (const short of [false, true]) {
       ['index.html?exp=bridge&view=reference', 'Full-wave bridge rectifier'], ...(short ? [['theory', 'Transistor bias'], ['digital?exp=decade-7seg&view=reference', 'Decade counter on a display (7490 + 7447)']] : [])]) {
       await page.goto(base + u);
       await expect(page.locator('h1').first(), u).toHaveText(h);
-      if (u === 'fpga.html') await expect(page.locator('#speed'), 'the board runs with no network').toHaveText(/MHz$/, { timeout: 15000 });
+      if (u === 'fpga.html') { await expect(page.locator('#speed'), 'the board runs with no network').toHaveText(/MHz$/, { timeout: 15000 }); await page.locator('#example').selectOption('testbench'); await page.locator('#simulate').click(); await expect(page.locator('#ran'), 'so does a testbench').toHaveText(/^Finished/, { timeout: 15000 }); }
     }
     await ctx.close();
   });

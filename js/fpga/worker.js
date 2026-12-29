@@ -1,6 +1,7 @@
 // Runs a design against the clock on the wall, away from the page. One worker holds one programmed chip.
 import { parse } from './parse.js';
 import { compile, tops } from './compile.js';
+import { Sim, benches } from './sim.js';
 import { PINS, checkPorts, toPort, fromPort } from './pins.js';
 import { Lcd } from './lcd.js';
 
@@ -27,7 +28,13 @@ function build({ files, top }) {
     return { tops: list, top: name, built, notes: [...built.notes, ...checkPorts(built.ports)] };
   } catch (e) { return { tops: [], notes: [problem(e)] }; }
 }
-function check(m) { const { tops, top, notes, choose } = build(m); postMessage({ type: 'checked', id: m.id, tops, top, notes, choose }); }
+/** A design that does not name the board's pins but has a testbench is only simulated, so the board has nothing to say about it. */
+function check(m) {
+  let { tops: list, top, notes, choose } = build(m); try {
+    const parsed = parse(m.files), tests = benches(parsed.modules); if (tests.length && !tops(parsed.modules).some(n => parsed.modules.get(n).ports.some(p => p.name in PINS))) { list = []; notes = []; choose = false; }
+    for (const name of tests) { let more; try { more = new Sim(parsed, name, m.files).notes; } catch (e) { more = [problem(e)]; } notes = [...notes, ...more.filter(n => !notes.some(o => o.file === n.file && o.line === n.line && o.text === n.text)).map(n => ({ ...n, bench: true }))]; }
+  } catch (e) { problem(e); /* build has said it already */ } postMessage({ type: 'checked', id: m.id, tops: list, top, notes, choose });
+}
 function program(m) {
   clearTimeout(timer); chip = null; const { built, ...said } = build(m); if (!built) { postMessage({ type: 'built', ...said, ok: false }); return; }
   ({ inputs, paused } = m); ports = new Map(built.ports.map(p => [p.name, p])); lights.length = level.length = 0;

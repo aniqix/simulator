@@ -64,10 +64,8 @@ export class Node {
 
   // ---- writing
   target(lhs, scope, st, how, value) {
-    if (lhs.k === 'cat') { for (const x of lhs.items) this.target(x, scope, st, how); return; } if (!['id', 'bit', 'part', 'dot'].includes(lhs.k)) fail(lhs, 'The left side must be a signal.');
-    this.name(lhs, scope, st, false); const r = this.d.ref(lhs, scope); if (!r.sig) fail(lhs, `${lhs.name ?? 'This'} is a constant, so it cannot be given a value.`); const { sig } = r, root = this.d.root(sig); if (r.idx.length < sig.dims.length) fail(lhs, `${sig.name} is a memory. Give a value to one word at a time, such as ${sig.name}[0].`);
-    if (sig.port === 'input' && !this.src.input) fail(lhs, `${sig.name} is an input, so this module cannot give it a value.`);
-    if (how === 'assign') { if (sig.isVar && !this.src.input && !/\.sv$/i.test(lhs.file)) fail(lhs, `${sig.name} is a reg, so assign cannot drive it. Declare it as a wire, or set it inside an always block.`); } else if (!sig.isVar) fail(lhs, `${sig.name} gets its value inside a block, so it must be a reg. Write ${sig.port ? 'output reg' : 'reg'} ${sig.w > 1 ? `[${sig.msb}:${sig.lsb}] ` : ''}${sig.name}.`);
+    if (lhs.k === 'cat') { for (const x of lhs.items) this.target(x, scope, st, how); return; } 
+    const r = this.d.settable(lhs, scope, how, this.src.input), { sig } = r, root = this.d.root(sig); this.name(lhs, scope, st, false);
     const mask = this.mask(r, scope, st), sure = !root.dims.length && (r.sel?.lo !== undefined || !r.sel || this.known(r.sel.i, scope, st));
     if (!root.local) { const old = this.how.get(root); if (this.kind !== 'initial' && old && old !== how) fail(lhs, `${sig.name} is set with both = and <= in this block. Use <= in a clocked block and = in always @(*).`); this.how.set(root, how); }
     if (this.kind !== 'initial' && st.env.has(root) && how !== '=') st.env.delete(root); put(this.writes, root, root.dims.length ? 1n : mask); if (!sure) { st.env.delete(root); return; } put(st.set, root, mask); if (how !== '<=') put(st.done, root, mask);
@@ -80,7 +78,9 @@ export class Node {
     switch (s.k) {
       case 'null': return;
       case 'block': { const inner = this.d.block(scope, s); for (const t of inner.inits ?? []) { this.expr(t.e, inner, st); const z = this.d.root(t.sig); put(this.writes, z, V.ones(z.w)); this.how.set(z, '='); put(st.set, z, V.ones(z.w)); put(st.done, z, V.ones(z.w)); } for (const x of s.body) this.stmt(x, inner, st); if (s.name) this.land(s.name, st); return; }
+      case 'fork': fail(s, `fork works only in simulation. ${TB}`);
       case 'asg': {
+        if (s.event) fail(s, `-> works only in simulation. ${TB}`);
         if (s.delay && this.kind !== 'initial') this.d.warn(s, 'The board ignores this # delay.'); else if (s.delay) fail(s, `# delays work only in simulation. ${TB}`); this.expr(s.rhs, scope, st);
         const w = this.d.size(s.lhs, scope).w, z = this.d.size(s.rhs, scope), k = this.d.known(s.rhs, scope); if (k > w) this.d.warn(s, `This value needs ${k} bits, but ${this.show(s.lhs, scope)} has ${w}. The upper bits are lost.`);
         const c = !s.nb && this.known(s.rhs, scope, st); this.target(s.lhs, scope, st, s.nb ? '<=' : '=', c && !c.b ? this.d.evalFor(w, z.s, s.rhs, scope, st.env) : null); return;
