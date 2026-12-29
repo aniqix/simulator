@@ -94,6 +94,16 @@ test('the monitor puts every pixel in its place and explains a wrong signal', as
   expect(r[5]).toEqual(['No signal', 0, 0, expect.stringMatching(/^VGA_CLK does not move/)]); expect(r[6]).toEqual(['Out of range', 0, 0, expect.stringMatching(/62\.5 kHz with 525 lines/)]); expect(r[7][3]).toMatch(/VGA_BLANK_N stays at 0/); expect(r[8]).toEqual(['No signal', 0, 0, expect.stringMatching(/^VGA_VS does not move/)]);
 });
 
+test('each exercise takes a right answer and finds a mistake', async ({ page }) => {
+  await page.goto('about.html');
+  const r = await page.evaluate(async () => {
+    const { parse } = await import('/js/fpga/parse.js'), { Sim } = await import('/js/fpga/sim.js'), { EXERCISES, HIDDEN } = await import('/js/fpga/exercises.js'), text = (n) => fetch('/tests/fixtures/' + n).then(x => x.text()), right = await text('fpga-right.v'), wrong = await text('fpga-wrong.v');
+    const said = (e, code) => { const files = { 'a.v': code, [HIDDEN]: e.check }, s = new Sim(parse(files), 'exercise', files), state = s.run(); return `${state} ${s.out.join('').trim().split('\n').at(-1).replace(/\d+/g, 'n')}${s.notes.some(n => n.file === HIDDEN) ? ' with a note' : ''}`; };
+    return EXERCISES.flatMap(([, l]) => l).map(e => [e.id, said(e, right), said(e, wrong), said(e, Object.values(e.files)[0])]);
+  });
+  expect(r.length).toBe(16); for (const [id, ...all] of r) expect([id, ...all]).toEqual([id, 'finish All n cases are right.', 'finish n of n cases are right.', 'finish n of n cases are right.']);
+});
+
 // ---- the page
 const light = (page, name) => page.locator(`[data-light="${name}"]`).evaluate(e => +e.getAttribute('opacity') > 0.5);
 const isLit = (page, name, on = true) => expect.poll(() => light(page, name), { message: `${name} ${on ? 'on' : 'off'}` }).toBe(on);
@@ -264,6 +274,27 @@ test('the phone shows the waves in a tab of their own @phone', async ({ page, is
   if (!isMobile) await page.setViewportSize({ width: 390, height: 844 }); const w = watchErrors(page); await page.goto('fpga.html'); await demo(page); await page.getByRole('tab', { name: 'Waves' }).click(); await expect(page.locator('#noWaves')).toBeVisible();
   await page.getByRole('tab', { name: 'Code' }).click(); await page.locator('#example').selectOption('testbench'); await simulate(page, 'Finished at 1.28 µs'); await expect(page.getByRole('tab', { name: 'Waves' })).toHaveAttribute('aria-selected', 'true'); await expect(page.locator('#code')).toBeHidden();
   const b = await page.locator('.wv-canvas').boundingBox(); expect(b.width).toBeGreaterThan(200); expect(b.height).toBeGreaterThan(300); expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0); await expectCleanText(page); w.done();
+});
+
+// ---- exercises
+const TWO = (e) => `module two_of_three (input [2:0] SW, output LEDR);\nassign LEDR = ${e};\nendmodule`, judge = async (page, text) => { await page.locator('#judge').click(); await expect(page.locator('#verdict')).toHaveText(text, { timeout: 15000 }); };
+
+test('an exercise is checked, ticked and kept', async ({ page }) => {
+  const w = watchErrors(page), code = page.locator('#code'), task = page.locator('#task'), list = page.locator('#exercise'), back = page.locator('#back'); await openWith(page, 'fpga.html', design({ 'own.v': 'module own(input [17:0] SW, output [17:0] LEDR);\nassign LEDR = SW;\nendmodule' })); await demo(page); await expect(task).toBeHidden();
+  await list.selectOption('two'); await expect(task).toHaveText(/^\s*Two out of three\. LEDR0 lights/); await expect(code).toHaveValue(/^module two_of_three \([^]*Your code goes here/); await expect(back).toBeVisible(); await judge(page, /^0 of 8 cases are right\. First wrong case at 10 ns: SW = 000\. LEDR is z and should be 0\. A z means/);
+  await code.fill(TWO('SW == 3 || SW == 5 || SW == 6')); await expect(page.locator('#verdict')).toHaveText(''); await judge(page, '7 of 8 cases are right. First wrong case at 80 ns: SW = 111. LEDR is 0 and should be 1.'); await expect(page.locator('#cursor')).toHaveText('Cursor at 80 ns.'); await expect(row(page, 'LEDR_want').locator('output')).toHaveText('1'); await expect(page.locator('#outBox')).toBeHidden(); await expect(page.locator('#next')).toBeHidden();
+  await code.fill('module other(input [2:0] SW, output LEDR);\nassign LEDR = 0;\nendmodule'); await judge(page, 'The check needs the module two_of_three with these ports: input [2:0] SW, output LEDR.'); await code.fill(TWO('SW[3')); await judge(page, 'The code has an error.');
+  await code.fill(TWO('SW > 2 && SW != 4;\ninitial $display("mine")')); await judge(page, /^All 8/); await expect(page.locator('#out')).toBeVisible(); await expect(page.locator('#out')).toHaveText(/^mine\nAll 8/);
+  await code.fill(TWO('SW[0] & SW[1] | SW[0] & SW[2] | SW[1] & SW[2]')); await judge(page, 'All 8 cases are right. Press Program to try it on the board.'); await expect(list.locator('option:checked')).toHaveText('✓ Two out of three'); await expect(list.locator('option').first()).toHaveText('Exercises 1/16'); await page.locator('#program').click(); await expect(speed(page)).toHaveText(/^two_of_three.*MHz/, { timeout: 15000 }); await part(page, 'SW0').click(); await isLit(page, 'LEDR0', false); await part(page, 'SW2').click(); await isLit(page, 'LEDR0');
+  // the answer is kept with its exercise, and the own code beside them
+  await page.locator('#judge').click(); await page.locator('#next').click(); await expect(list).toHaveValue('mirror'); await expect(page.locator('#host')).toBeVisible(); await list.selectOption('two'); await expect(code).toHaveValue(TWO('SW[0] & SW[1] | SW[0] & SW[2] | SW[1] & SW[2]')); await page.reload(); await demo(page); await expect(list).toHaveValue('two'); await expect(code).toHaveValue(/SW\[0\] & SW\[1\]/);
+  page.once('dialog', d => d.accept()); await page.locator('#afresh').click(); await expect(code).toHaveValue(/Your code goes here/); await back.click(); await expect(code).toHaveValue(/^module own/); await expect(task).toBeHidden(); await expect(list).toHaveValue(''); await expect(back).toBeHidden(); await expectCleanText(page); w.done();
+});
+
+test('a clocked exercise on the phone, then by hand on the board @phone', async ({ page, isMobile }) => {
+  if (!isMobile) await page.setViewportSize({ width: 390, height: 844 }); const w = watchErrors(page), code = page.locator('#code'), nine = (n) => `module count_nine(input [1:0] KEY, input SW, output reg [3:0] LEDR);\nalways @(posedge KEY[1]) if (!KEY[0]) LEDR <= 0; else if (SW) LEDR <= LEDR == ${n} ? 0 : LEDR + 1;\nendmodule`; await page.goto('fpga.html'); await demo(page); await page.getByRole('tab', { name: 'Code' }).click(); await page.locator('#exercise').selectOption('nine');
+  await code.fill(nine(10)); await judge(page, /First wrong case at 223 ns: KEY = 11, SW = 1\. LEDR is 1010 and should be 0000\.$/); await expect(code).toBeVisible(); await page.getByRole('tab', { name: 'Waves' }).click(); await expect(page.locator('#cursor')).toHaveText('Cursor at 223 ns.'); await page.getByRole('tab', { name: 'Code' }).click(); await code.fill(nine(9)); await judge(page, /^All 160 cases are right/); expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
+  await page.locator('#program').click(); await expect(page.locator('#host')).toBeVisible({ timeout: 15000 }); await page.locator('#strip').getByRole('switch', { name: 'SW0', exact: true }).click(); const key = page.locator('#strip').getByRole('button', { name: 'KEY1' }); for (let i = 0; i < 3; i++) { await key.focus(); await page.keyboard.press('Space', { delay: 80 }); await page.waitForTimeout(80); } await isLit(page, 'LEDR0'); await isLit(page, 'LEDR1'); await isLit(page, 'LEDR2', false); await expectCleanText(page); w.done();
 });
 
 test('the breadboard next to it still fits its window', async ({ page }) => {

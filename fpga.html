@@ -79,10 +79,16 @@
         <div class="fp-code">
           <div class="nl-bar">
             <label class="nl-pick"><span class="sr-only">Example design</span><select class="input" id="example"><option value="">Examples</option></select></label>
+            <label class="nl-pick"><span class="sr-only">Exercise</span><select class="input" id="exercise"></select></label>
             <label class="btn btn--sm btn--ghost nl-open" title="Open .v and .sv files. Several can be opened together">Open<input class="sr-only" id="open" type="file" multiple accept=".v,.sv,.vh,.svh,.txt,.hex,.mem"></label>
             <button class="btn btn--sm btn--ghost" id="save" type="button" title="Save this file to the computer">Save file</button>
             <button class="btn btn--sm btn--ghost" id="back" type="button" hidden>Back to my code</button>
           </div>
+          <section class="fp-task" id="task" aria-label="Exercise" hidden>
+            <p id="taskText"></p>
+            <div><button class="btn btn--sm btn--tonal" id="judge" type="button">Check</button><button class="btn btn--sm btn--ghost" id="next" type="button" hidden>Next exercise</button><button class="btn btn--sm btn--ghost" id="afresh" type="button">Start over</button></div>
+            <p id="verdict" role="status"></p>
+          </section>
           <div class="nl-code"><div class="nl-lines" id="gutter" aria-hidden="true"></div><textarea id="code" wrap="off" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" aria-label="Verilog code" aria-describedby="notes"></textarea></div>
           <div class="fp-under">
             <span id="status" role="status"></span>

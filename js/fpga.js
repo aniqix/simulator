@@ -8,6 +8,8 @@ import { wideButton } from './shared/wide.js';
 import { FpgaBoard } from './fpga/board.js';
 import { PINS, PARTS, pinOf } from './fpga/pins.js';
 import { EXAMPLES, DEMO } from './fpga/examples.js';
+import { EXERCISES, HIDDEN } from './fpga/exercises.js';
+import { doneSet, markDone } from './shared/lab-side.js';
 import { Waves } from './fpga/waves.js';
 import { Terminal } from './fpga/terminal.js';
 
@@ -24,9 +26,10 @@ function clean(x) {
 let saved = {}; try { saved = JSON.parse(localStorage.getItem(STORE)) || {}; } catch { /* unreadable, start fresh */ }
 let d = clean(saved) ?? clean(EXAMPLES[0]), mine = clean(saved.mine), flash = clean(saved.flash), open = saved.open in d.files ? saved.open : Object.keys(d.files)[0];
 const paths = (l) => (Array.isArray(l) ? l.filter(p => typeof p === 'string').slice(-400) : []), wave = { on: paths(saved.wave?.on), off: paths(saved.wave?.off), base: Object.fromEntries(Object.entries(saved.wave?.base ?? {}).filter(([, b]) => b === 'h' || b === 'b').slice(-400)) };
+const tasks = EXERCISES.flatMap(([, l]) => l), work = Object.fromEntries(tasks.map(e => [e.id, clean({ files: saved.work?.[e.id] })?.files]).filter(([, f]) => f)); let task = clean(saved) ? tasks.find(e => e.id === saved.task) ?? null : null;
 const baud = $('#baud'); if ([...baud.options].some(o => o.value === saved.baud)) baud.value = saved.baud;
-const keep = () => { try { localStorage.setItem(STORE, JSON.stringify({ ...d, open, mine, flash, wave, baud: baud.value })); } catch { toast('This browser has no room left to save your code. Save the files to the computer.', 'bad'); } };
-const ready = [...EXAMPLES.map(e => e.files), DEMO].map(f => JSON.stringify(f)), edited = () => !ready.includes(JSON.stringify(d.files)) && Object.values(d.files).some(t => t.trim());
+const keep = () => { if (task) work[task.id] = d.files; try { localStorage.setItem(STORE, JSON.stringify({ ...d, open, mine, flash, wave, baud: baud.value, task: task?.id, work })); } catch { toast('This browser has no room left to save your code. Save the files to the computer.', 'bad'); } };
+const ready = [...EXAMPLES, ...tasks].map(e => e.files).concat(DEMO).map(f => JSON.stringify(f)), edited = () => !ready.includes(JSON.stringify(d.files)) && Object.values(d.files).some(t => t.trim());
 const say = (t) => { status.textContent = t; };
 
 // ---- the worker that checks code, and the one that is the chip
@@ -133,7 +136,7 @@ const errors = (r) => { const l = r.notes.filter(x => x.kind === 'error'); retur
 async function look() { paintRan(); const n = ++looks, r = await check(d); if (n !== looks) return; show(r); say(errors(r) || (onBoard ? (onBoard === JSON.stringify([d.files, d.top]) ? 'Running on the board' : 'Changed since the last Program') : '')); }
 
 code.addEventListener('scroll', () => { gutter.scrollTop = code.scrollTop; });
-code.addEventListener('input', () => { d.files[open] = code.value; if (code.value.split('\n').length !== gutter.childElementCount) paintGutter(); clearTimeout(timer); timer = setTimeout(() => { keep(); look(); }, 500); pick.value = ''; });
+code.addEventListener('input', () => { d.files[open] = code.value; if (code.value.split('\n').length !== gutter.childElementCount) paintGutter(); clearTimeout(timer); timer = setTimeout(() => { keep(); look(); }, 500); pick.value = ''; rule(''); });
 code.addEventListener('keydown', (e) => {
   const type = (t) => { e.preventDefault(); document.execCommand('insertText', false, t); }, a = code.selectionStart, start = code.value.lastIndexOf('\n', a - 1) + 1, line = code.value.slice(start, a);
   if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); if (e.shiftKey) simulate(); else program(); } else if (e.key === 'Enter' && !e.isComposing && !e.shiftKey) type('\n' + /^[ \t]*/.exec(line)[0]);
@@ -141,15 +144,39 @@ code.addEventListener('keydown', (e) => {
 });
 addEventListener('pagehide', keep);
 
-/** Another design comes into the editor. What was there is kept once, behind "Back to my code". */
-function use(next, text, sure) {
-  if (edited()) { if (!mine) mine = d; else if (!sure && !confirm('This replaces the code you have now. Save it under Projects first if you want to keep it. Go on?')) return; }
-  d = next; if (mine && JSON.stringify(mine.files) === JSON.stringify(d.files)) mine = null; back.hidden = !mine; notes = []; openFile(Object.keys(d.files)[0]); paintSwitches(); feed(); if (told) tell(told); look().then(() => { if (text && !notes.length) say(text); });
+/** Another design comes into the editor. What was there is kept once, behind "Back to my code". The answer to an exercise is kept with the exercise. */
+function use(next, text, sure, exercise = null) {
+  if (task) keep(); else if (edited()) { if (!mine) mine = d; else if (!sure && !confirm('This replaces the code you have now. Save it under Projects first if you want to keep it. Go on?')) { paintTask(); return; } }
+  d = next; task = exercise; paintTask(); if (mine && JSON.stringify(mine.files) === JSON.stringify(d.files)) mine = null; back.hidden = !mine; notes = []; openFile(Object.keys(d.files)[0]); paintSwitches(); feed(); if (told) tell(told); look().then(() => { if (text && !notes.length) say(text); });
 }
 pick.append(...EXAMPLES.map(e => el('option', { value: e.id }, e.name)), el('option', { value: 'demo' }, 'Factory demo'));
 pick.addEventListener('change', () => { const e = EXAMPLES.find(x => x.id === pick.value); pick.value = ''; use(clean({ files: e?.files ?? DEMO, sw: d.sw }), `${e?.about ?? 'The design a new board starts with.'} Press ${e?.press ?? 'Program'} to run it.`); });
 back.addEventListener('click', () => { const m = mine; mine = null; use(m, ''); });
 topBox.addEventListener('change', () => { d.top = topBox.value; keep(); look(); });
+
+// ---- exercises: a hidden testbench runs the code beside the right values
+const taskPick = $('#exercise'), verdict = $('#verdict'), after = () => { const done = doneSet(), at = tasks.indexOf(task); return [...tasks.slice(at + 1), ...tasks.slice(0, at)].find(e => !done.has(`fpga-${e.id}`)); };
+function paintTask() {
+  const done = doneSet(), n = tasks.filter(e => done.has(`fpga-${e.id}`)).length; taskPick.replaceChildren(el('option', { value: '' }, n ? `Exercises ${n}/${tasks.length}` : 'Exercises'), ...EXERCISES.map(([g, l]) => el('optgroup', { label: g }, ...l.map(e => el('option', { value: e.id }, `${done.has(`fpga-${e.id}`) ? '✓ ' : ''}${e.name}`))))); taskPick.value = task?.id ?? '';
+  $('#task').hidden = !task; if (task) $('#taskText').replaceChildren(el('b', {}, `${task.name}.`), ` ${task.task}`); rule('');
+}
+/** What the check says: right, wrong or nothing yet. */
+function rule(text, kind = '') { if (verdict.textContent !== text) verdict.textContent = text; verdict.className = kind; $('#next').hidden = kind !== 'right' || !after(); }
+const start = (e) => { use(clean({ files: work[e.id] ?? e.files, sw: d.sw }), '', false, e); if (task === e && !phone.matches) setView('board'); };
+taskPick.addEventListener('change', () => { const e = tasks.find(x => x.id === taskPick.value); if (e) start(e); else paintTask(); });
+$('#next').addEventListener('click', () => start(after()));
+$('#afresh').addEventListener('click', () => { if (edited() && !confirm('Start this exercise over? Your code for it is deleted.')) return; use(clean({ files: task.files, sw: d.sw }), '', true, task); });
+$('#judge').addEventListener('click', async () => {
+  clearTimeout(timer); looks++; keep(); rule('Checking'); const job = task, files = JSON.stringify(d.files), r = await check(d); if (task !== job || JSON.stringify(d.files) !== files) return; show(r); if (!r.ok) { rule(`${errors(r)}.`, 'wrong'); if (r.choose) topBox.focus(); return; } simulate(task);
+});
+/** The hidden testbench has ended. Its last line counts the right cases, and the one before tells the first wrong one. */
+function judged(m) {
+  const said = out.textContent.trim().split('\n'), [last, first = ''] = said.reverse(), right = m.state === 'finish' && /^All \d+ cases are right\.$/.test(last), s = m.waves?.signals.find(x => x.path === 'wrong'); if (said.length < (right ? 2 : 3)) outBox.hidden = true;
+  if (right) { markDone(`fpga-${task.id}`); paintTask(); waves.fit(); rule(`${last} Press Program to try it on the board.`, 'right'); return; }
+  if (m.state !== 'finish' || !s) { rule(`${m.notes.find(n => n.kind === 'error')?.text ?? 'The check could not come to its end.'}`, 'wrong'); return; }
+  const t = m.waves.tracks[s.track], at = t.t[t.a.indexOf(1)]; waves.mark = null; waves.view(at - 60, at + 60); waves.put(at);
+  rule(`${last} ${first}${/ is [01]*z/.test(first) ? ' A z means that nothing drives this output yet.' : / is [01]*x/.test(first) ? ' An x means that a register or a wire has no value yet.' : ''}`, 'wrong');
+}
 
 const asName = (n) => { n = n?.trim(); if (!n) return null; if (!/\.\w+$/.test(n)) n += '.v'; if (!NAME.test(n)) { toast('A file name ends in .v or .sv and has no \\ / : * ? " < > |.', 'bad'); return null; } if (Object.keys(d.files).some(x => x.toLowerCase() === n.toLowerCase())) { toast(`There is already a file called ${n}.`, 'bad'); return null; } return n; };
 $('#add').addEventListener('click', () => { const n = asName(prompt('Name of the new file', 'part.v')); if (n) { d.files[n] = ''; openFile(n); code.focus(); look(); } });
@@ -175,21 +202,23 @@ go.addEventListener('click', program);
 
 // ---- Simulate: a testbench runs in its own worker and fills the waves
 const ranBox = $('#ran'), out = $('#out'), outBox = $('#outBox'), benchBox = $('#benches'), cursor = $('#cursor'), sim = $('#simulate'), haltBtn = $('#halt'), onBtn = $('#goOn'), HOW = 'Pick a time on the waves to read all values there. A second pick measures the time between the two.';
-const waves = new Waves($('#wave'), cursor, wave, keep); let bench = null, ran = '', ranText = '', chosen = '';
+const waves = new Waves($('#wave'), cursor, wave, keep); let bench = null, ran = '', ranText = '', chosen = '', judging = null;
 const paintRan = () => { ranBox.textContent = ranText + (ran && ranText && ran !== JSON.stringify(d.files) ? '. The code has changed since' : ''); }, tellRan = (t) => { ranText = t; paintRan(); };
 const busy = (on) => { haltBtn.hidden = !on; if (on) onBtn.hidden = true; };
-function simulate() {
-  clearTimeout(timer); looks++; keep(); bench?.terminate(); const w = bench = new Worker(new URL('./fpga/bench.js', import.meta.url), { type: 'module' }); ran = JSON.stringify(d.files); out.textContent = ''; say(''); tellRan('Building'); busy(true);
-  w.addEventListener('message', ({ data }) => { if (bench === w) hearBench(data); }); w.addEventListener('error', (e) => { e.preventDefault(); if (bench === w) hearBench({ type: 'end', state: 'bad', notes: [{ kind: 'error', text: `The simulator itself failed here${e.message ? `: ${e.message}` : ''}.` }] }); }); w.postMessage({ type: 'run', files: { ...d.files }, top: chosen, near: open });
+/** Runs the testbench in the files, or the hidden one of an exercise. */
+function simulate(exercise = null) {
+  judging = exercise; clearTimeout(timer); looks++; keep(); bench?.terminate(); const w = bench = new Worker(new URL('./fpga/bench.js', import.meta.url), { type: 'module' }); ran = JSON.stringify(d.files); out.textContent = ''; say(''); tellRan('Building'); busy(true);
+  w.addEventListener('message', ({ data }) => { if (bench === w) hearBench(data); }); w.addEventListener('error', (e) => { e.preventDefault(); if (bench === w) hearBench({ type: 'end', state: 'bad', notes: [{ kind: 'error', text: `The simulator itself failed here${e.message ? `: ${e.message}` : ''}.` }] }); }); w.postMessage({ type: 'run', files: { ...d.files, ...(exercise && { [HIDDEN]: exercise.check }) }, top: exercise ? 'exercise' : chosen, near: open });
 }
 function hearBench(m) {
-  if (m.benches) { $('#benchPick').hidden = m.benches.length < 2; benchBox.replaceChildren(...m.benches.map(n => el('option', { value: n }, n))); if (m.top) benchBox.value = m.top; }
-  if (m.text) { out.append(m.text); outBox.hidden = false; out.scrollTop = out.scrollHeight; } if (m.type === 'begin') { $('#noWaves').hidden = true; outBox.hidden = true; setView('waves'); tellRan('Running'); return; } if (m.type === 'time') { tellRan(`Running, ${m.at}`); return; }
+  if (judging && judging !== task) judging = null; if (judging && m.notes) m.notes = [...(m.notes.some(n => n.file === HIDDEN) ? [{ kind: 'error', text: `The check needs the module ${task.module} with these ports: ${task.ports.join(', ').replace(/ +/g, ' ')}.` }] : []), ...m.notes.filter(n => n.file !== HIDDEN)];
+  if (m.benches) { $('#benchPick').hidden = !!judging || m.benches.length < 2; benchBox.replaceChildren(...m.benches.map(n => el('option', { value: n }, n))); if (m.top) benchBox.value = m.top; }
+  if (m.text) { out.append(m.text); outBox.hidden = false; out.scrollTop = out.scrollHeight; } if (m.type === 'begin') { $('#noWaves').hidden = true; outBox.hidden = true; if (!judging || !phone.matches) setView('waves'); tellRan('Running'); return; } if (m.type === 'time') { tellRan(`Running, ${m.at}`); return; }
   busy(false); show(m); const { at } = m; onBtn.hidden = !['quiet', 'stop', 'halt'].includes(m.state);
   tellRan({ finish: `Finished at ${at}`, stop: `Stopped at ${at} by $stop`, idle: `Ended at ${at}, nothing more can happen`, quiet: `Paused at ${at}. There is no $finish and only clocks are left`, halt: `Stopped at ${at}`, full: `Stopped at ${at}, too many changes to keep`, error: `Stopped at ${at} by an error`, none: 'There is no testbench here', bad: 'The code has an error' }[m.state] + (!m.waves && waves.data ? '. These waves are from the run before' : ''));
-  if (!m.waves) { outBox.hidden = true; say(m.state === 'none' ? 'There is no testbench here' : errors(m)); if (phone.matches) setView('code'); return; } for (const id of ['wave', 'cursor', 'signals', 'picture']) $(`#${id}`).hidden = false; cursor.textContent = HOW; waves.show(m.waves); if (m.state === 'error') say(ranText);
+  if (!m.waves && judging) { say(''); judged(m); return; } if (!m.waves) { outBox.hidden = true; say(m.state === 'none' ? 'There is no testbench here' : errors(m)); if (phone.matches) setView('code'); return; } for (const id of ['wave', 'cursor', 'signals', 'picture']) $(`#${id}`).hidden = false; cursor.textContent = HOW; waves.show(m.waves); if (judging) judged(m); else if (m.state === 'error') say(ranText);
 }
-sim.addEventListener('click', simulate); benchBox.addEventListener('change', () => { chosen = benchBox.value; simulate(); });
+sim.addEventListener('click', () => simulate()); benchBox.addEventListener('change', () => { chosen = benchBox.value; simulate(); });
 haltBtn.addEventListener('click', () => { const w = bench; w.postMessage({ type: 'stop' }); setTimeout(() => { if (bench === w && !haltBtn.hidden) { w.terminate(); bench = null; busy(false); tellRan('Stopped'); } }, 3000); });
 onBtn.addEventListener('click', () => { busy(true); tellRan('Running'); bench.postMessage({ type: 'on' }); });
 $('#signals').addEventListener('click', (e) => { const on = !waves.edit; e.currentTarget.setAttribute('aria-pressed', String(on)); e.currentTarget.textContent = on ? 'Done' : 'Signals'; waves.setEdit(on); });
@@ -203,5 +232,5 @@ function setView(v) {
 }
 $$('#views button, #side button').forEach(b => b.addEventListener('click', () => setView(b.dataset.view))); setView('board');
 
-paintPause(); put('power', true); put('mode', true); for (let n = 0; n < 4; n++) put(`KEY${n}`, false); board.lamp('poweron', true); paintSwitches(); back.hidden = !mine; info.textContent = 'Pick any part of the board to see its name and pin.'; openFile(open); wake();
+paintPause(); put('power', true); put('mode', true); for (let n = 0; n < 4; n++) put(`KEY${n}`, false); board.lamp('poweron', true); paintSwitches(); back.hidden = !mine; info.textContent = 'Pick any part of the board to see its name and pin.'; openFile(open); paintTask(); wake();
 const sent = await takeSharedCircuit(), shared = clean(sent); if (shared) use(shared, 'Opened the shared design. Press Program to run it.'); else { if (sent) toast('That link does not hold a design for this board.', 'bad'); look(); }

@@ -135,7 +135,16 @@
 .fp-code { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 12px 12px 8px; overflow-y: auto; }
 .fp-code > * { flex: none; }
 .fp-code .nl-bar { gap: 4px; margin-bottom: 8px; }
-.fp-code .nl-pick .input { height: 32px; font-size: 13px; }
+.fp-code .nl-pick { flex: 0 1 104px; min-width: 0; }
+.fp-code .nl-pick + .nl-pick { flex: 1 1 112px; }
+.fp-code .nl-pick .input { width: 100%; height: 32px; font-size: 13px; }
+.fp-task { margin-bottom: 8px; padding: 12px; border-radius: var(--r-md); background: var(--surface-high); font-size: 14px; line-height: 20px; }
+.fp-task p { margin: 0; }
+.fp-task > div { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; }
+#verdict { overflow-wrap: anywhere; }
+#verdict:not(:empty) { margin-top: 8px; }
+#verdict.right { color: var(--primary); font-weight: 500; }
+#verdict.wrong { color: var(--error); }
 .fp-code .nl-code { flex: 1 0 200px; height: auto; }
 .fp-under { display: flex; align-items: center; gap: 4px; min-height: 40px; font-size: 13px; line-height: 20px; color: var(--on-surface-variant); }
 .fp-under #status { flex: 1; min-width: 0; }
