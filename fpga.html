@@ -50,6 +50,11 @@
           <div class="board-host" id="host"></div>
           <div class="fp-strip" id="strip" role="group" aria-label="Switches and keys"></div>
           <p class="fp-hint" id="hint" role="status" hidden></p>
+          <div class="fp-term" id="term" hidden>
+            <div class="fp-term-bar"><h2>Terminal</h2><label title="8 data bits, no parity, 1 stop bit, no flow control">Baud <select class="input" id="baud"><option>9600</option><option>19200</option><option>38400</option><option>57600</option><option selected>115200</option></select></label><button class="btn btn--sm btn--ghost" id="wipe" type="button">Clear</button></div>
+            <pre id="screen" role="log" tabindex="0" aria-label="Text from the board"></pre>
+            <form id="keys"><input class="input" type="text" maxlength="2000" aria-label="Type to the board" placeholder="Type here. Each key goes to the board at once" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="send"></form>
+          </div>
           <div class="pane-foot"><p class="fp-info" id="info" aria-live="polite"></p><span class="fp-speed" id="speed"></span></div>
         </div>
         <div class="pane fp-waves">

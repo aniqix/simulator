@@ -59,6 +59,20 @@ test('a testbench that is wrong or never ends says so', async ({ page }) => {
   want.forEach((w, i) => expect(r[i]).toMatch(w));
 });
 
+test('the RS-232 cable keeps the exact time of each bit', async ({ page }) => {
+  await page.goto('about.html');
+  const r = await page.evaluate(async () => {
+    const { parse } = await import('/js/fpga/parse.js'), { compile } = await import('/js/fpga/compile.js'), { Serial } = await import('/js/fpga/serial.js'), all = Array.from({ length: 256 }, (_, i) => i);
+    const board = (body, baud, bytes, clocks) => {
+      const pc = new Serial(), files = { 'u.v': `module u(input CLOCK_50, input UART_RXD, output reg UART_TXD, output reg [15:0] LEDR = 0);\n${body}\nendmodule` }; pc.speed(baud); const c = compile(parse(files), 'u', files, { hooks: [{ watch: 'UART_TXD', args: [], call: (t, v) => pc.line(t, v) }] });
+      c.poke({ UART_RXD: 1 }); pc.line(0, c.read('UART_TXD')); pc.queue.push(...bytes); while (c.clocks < clocks) { const [v, left] = pc.drive(c.clocks); c.poke({ UART_RXD: v }); c.run(Math.min(left, clocks - c.clocks)); } pc.listen(c.clocks); return { got: pc.got.join(), bad: pc.bad, stuck: pc.stuck(c.clocks), low: c.read('LEDR') };
+    }, LOOP = 'always @(*) UART_TXD = UART_RXD;\nalways @(posedge CLOCK_50) if (!UART_RXD) LEDR <= LEDR + 1;';
+    return { all: all.join(), slow: board(LOOP, 9600, all, 50e6 / 9600 * 2570), fast: board(LOOP, 115200, all, 50e6 / 115200 * 2570), A: board(LOOP, 115200, [0x41], 9000), stuck: board('always @(*) UART_TXD = 0;', 115200, [], 20000), glitch: board('always @(posedge CLOCK_50) UART_TXD <= 1;', 115200, [], 20000) };
+  });
+  expect(r.slow.got).toBe(r.all); expect(r.fast.got).toBe(r.all); expect(r.A.low).toBe(3038); // an A has 7 bits at 0, each 50,000,000 / 115200 clocks long
+  expect(r.stuck).toMatchObject({ got: '', bad: 1, stuck: true }); expect(r.glitch).toMatchObject({ got: '', bad: 0, stuck: false });
+});
+
 // ---- the page
 const light = (page, name) => page.locator(`[data-light="${name}"]`).evaluate(e => +e.getAttribute('opacity') > 0.5);
 const isLit = (page, name, on = true) => expect.poll(() => light(page, name), { message: `${name} ${on ? 'on' : 'off'}` }).toBe(on);
@@ -148,6 +162,28 @@ test('the phone shows the board or the code @phone', async ({ page, isMobile }) 
   await page.locator('#program').click(); await expect(page.locator('#host')).toBeVisible({ timeout: 15000 }); await page.locator('#strip').getByRole('switch', { name: 'SW9' }).click(); await isLit(page, 'LEDR9'); await expect(part(page, 'SW9')).toHaveAttribute('aria-checked', 'true');
   await page.locator('#strip').getByRole('button', { name: 'KEY3' }).focus(); await page.keyboard.down('Space'); await isLit(page, 'LEDG3'); await page.keyboard.up('Space'); await isLit(page, 'LEDG3', false);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0); await expectCleanText(page); w.done();
+});
+
+// ---- the terminal on the RS-232 port
+const screen = (page) => page.locator('#screen'), keys = (page) => page.locator('#keys input'), LOOP = { 'loop.v': 'module loop(input CLOCK_50, input UART_RXD, output UART_TXD);\nassign UART_TXD = UART_RXD;\nendmodule' };
+
+test('the serial example sends a byte to the terminal', async ({ page }) => {
+  const w = watchErrors(page); await page.goto('fpga.html'); await demo(page); await expect(page.locator('#term')).toBeHidden(); await example(page, 'serial'); await expect(screen(page)).toBeVisible(); await expect(keys(page)).toBeHidden(); await expect(page.locator('#notes li')).toHaveCount(0);
+  const press = async () => { await part(page, 'KEY1').focus(); await page.keyboard.press('Enter', { delay: 60 }); }; await part(page, 'SW6').click(); await part(page, 'SW0').click(); await press(); await expect(screen(page)).toHaveText('A'); await part(page, 'SW1').click(); await press(); await expect(screen(page)).toHaveText('AC');
+  await part(page, 'SW6').click(); await press(); await expect(screen(page)).toHaveText('AC‹03›'); await page.locator('#wipe').click(); await part(page, 'SW6').click(); await part(page, 'SW1').click();
+  await page.locator('#baud').selectOption('9600'); await press(); await expect(screen(page)).toHaveText('‹FF›'); // the whole byte is over before the slow side has read its first bit
+  await part(page, 'rs232').click(); await expect(page.locator('#info')).toHaveText(/PIN_G9/); await example(page, 'switches'); await expect(page.locator('#term')).toBeHidden(); await expectCleanText(page); w.done();
+});
+
+test('keys reach the board and only its answer is shown @phone', async ({ page }) => {
+  const w = watchErrors(page); await openWith(page, 'fpga.html', design(LOOP)); await demo(page); await page.locator('#program').click(); await keys(page).click(); await page.keyboard.type('hallo'); await expect(screen(page)).toHaveText('hallo');
+  for (let i = 0; i < 4; i++) await page.keyboard.press('Backspace'); await page.keyboard.type('ello'); await expect(screen(page)).toHaveText('hello'); await page.keyboard.press('Enter'); await expect(keys(page)).toHaveValue(''); await page.keyboard.type('J'); await expect(screen(page)).toHaveText('Jello'); // Enter sends CR alone, which goes back to the start of the line
+  await keys(page).fill('J' + 'x'.repeat(1200)); await expect(screen(page)).toHaveText('J' + 'x'.repeat(1200)); expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0); w.done();
+});
+
+test('a line that rests at 0 is explained, and the speed is remembered', async ({ page }) => {
+  await openWith(page, 'fpga.html', design({ 'low.v': 'module low(input CLOCK_50, input UART_RXD, output UART_TXD);\nassign UART_TXD = 0;\nendmodule' })); await demo(page); await page.locator('#program').click(); await expect(page.locator('#hint')).toHaveText(/UART_TXD stays at 0/); await page.locator('#baud').selectOption('19200');
+  await page.reload(); await demo(page); await expect(page.locator('#baud')).toHaveValue('19200'); await expect(page.locator('#hint')).toBeHidden();
 });
 
 // ---- Simulate and the waves

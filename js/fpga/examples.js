@@ -120,6 +120,50 @@ module tb_dimmer;
 endmodule
 `;
 
+const SEND = `// Sends the character on SW7 to SW0 to the terminal each time KEY1 is pressed.
+// 115200 baud, so one bit lasts 50,000,000 / 115200 = 434 clocks.
+module send_byte (
+    input            CLOCK_50,
+    input      [3:0] KEY,
+    input      [7:0] SW,
+    output reg       UART_TXD = 1,    // the line rests at 1
+    output     [7:0] LEDR,
+    output     [0:0] LEDG             // on while a byte is on its way
+);
+    localparam BIT = 434;
+
+    // KEY1 goes through three registers; a change from 1 to 0 is one press
+    reg [2:0] key = 3'b111;
+    always @(posedge CLOCK_50)
+        key <= {key[1:0], KEY[1]};
+    wire press = key[2] & ~key[1];
+
+    reg [9:0] frame;                  // stop bit, 8 data bits, start bit
+    reg [3:0] left  = 0;              // bits still to send
+    reg [8:0] count = 0;              // clocks spent on this bit
+
+    always @(posedge CLOCK_50)
+        if (left == 0) begin
+            if (press) begin
+                frame <= {1'b1, SW, 1'b0};
+                left  <= 10;
+                count <= 0;
+            end
+        end else begin
+            UART_TXD <= frame[0];     // the lowest bit goes first
+            if (count == BIT - 1) begin
+                count <= 0;
+                frame <= frame >> 1;
+                left  <= left - 1;
+            end else
+                count <= count + 1;
+        end
+
+    assign LEDR = SW;
+    assign LEDG[0] = (left != 0);
+endmodule
+`;
+
 export const EXAMPLES = [
   { id: 'switches', name: 'Switches and lights', about: 'Each switch drives the red light above it.', files: { 'switches.v': `// Each switch drives the red light above it, each key a green light.
 module switches (
@@ -191,6 +235,7 @@ module lcd_top (
     lcd_text text (.clk(CLOCK_50), .data(LCD_DATA), .en(LCD_EN), .rs(LCD_RS));
 endmodule
 `, 'lcd_text.v': lcdText('Hello', 'from Verilog') } },
+  { id: 'serial', name: 'Send a byte', about: 'KEY1 sends the character on SW7 to SW0 to the terminal. Set 01000001 for an A.', files: { 'send_byte.v': SEND } },
   { id: 'testbench', name: 'Testbench', about: 'A dimmer for LEDR0 and a testbench that checks it.', press: 'Simulate', files: { 'dimmer.v': DIMMER, 'tb_dimmer.v': TB_DIMMER } },
 ];
 

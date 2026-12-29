@@ -9,6 +9,7 @@ import { FpgaBoard } from './fpga/board.js';
 import { PINS, PARTS, pinOf } from './fpga/pins.js';
 import { EXAMPLES, DEMO } from './fpga/examples.js';
 import { Waves } from './fpga/waves.js';
+import { Terminal } from './fpga/terminal.js';
 
 mountChrome('fpga');
 
@@ -23,7 +24,8 @@ function clean(x) {
 let saved = {}; try { saved = JSON.parse(localStorage.getItem(STORE)) || {}; } catch { /* unreadable, start fresh */ }
 let d = clean(saved) ?? clean(EXAMPLES[0]), mine = clean(saved.mine), flash = clean(saved.flash), open = saved.open in d.files ? saved.open : Object.keys(d.files)[0];
 const paths = (l) => (Array.isArray(l) ? l.filter(p => typeof p === 'string').slice(-400) : []), wave = { on: paths(saved.wave?.on), off: paths(saved.wave?.off), base: Object.fromEntries(Object.entries(saved.wave?.base ?? {}).filter(([, b]) => b === 'h' || b === 'b').slice(-400)) };
-const keep = () => { try { localStorage.setItem(STORE, JSON.stringify({ ...d, open, mine, flash, wave })); } catch { toast('This browser has no room left to save your code. Save the files to the computer.', 'bad'); } };
+const baud = $('#baud'); if ([...baud.options].some(o => o.value === saved.baud)) baud.value = saved.baud;
+const keep = () => { try { localStorage.setItem(STORE, JSON.stringify({ ...d, open, mine, flash, wave, baud: baud.value })); } catch { toast('This browser has no room left to save your code. Save the files to the computer.', 'bad'); } };
 const ready = [...EXAMPLES.map(e => e.files), DEMO].map(f => JSON.stringify(f)), edited = () => !ready.includes(JSON.stringify(d.files)) && Object.values(d.files).some(t => t.trim());
 const say = (t) => { status.textContent = t; };
 
@@ -40,18 +42,19 @@ function ask(w, m, type) {
 let checker = null, asked = 0;
 async function check({ files, top }) { const w = checker ??= spawn(), r = await ask(w, { type: 'check', id: ++asked, files, top }, 'checked'); if (r.dead && checker === w) checker = null; return { ...r, ok: !r.choose && !r.notes.some(n => n.kind === 'error' && !n.bench) }; }
 
+const term = new Terminal((bytes) => chip?.postMessage({ type: 'send', bytes })); baud.addEventListener('change', () => { chip?.postMessage({ type: 'baud', baud: +baud.value }); keep(); });
 let chip = null, live = null, on = true, run = true, keys = 0, paused = false, turn = 0, loading = false, heard = 0, onBoard = '';
 const inputs = () => ({ sw: d.sw, key: 15 & ~keys }), feed = () => chip?.postMessage({ type: 'input', inputs: inputs() }), hold = () => chip?.postMessage({ type: 'pause', on: paused || document.hidden });
-function drop() { chip?.terminate(); chip = live = null; board.lights(null); board.screen(null); hint.hidden = true; paintSpeed(); }
+function drop() { chip?.terminate(); chip = live = null; board.lights(null); board.screen(null); hint.hidden = true; term.open(null); paintSpeed(); }
 /** Puts a design in the chip. The old one runs on until the new one has been built. */
 async function load({ files, top }, name) {
-  const mineNow = ++turn, w = spawn(); loading = true; board.lamp('load', true); paintSpeed(); const r = await ask(w, { type: 'program', files, top, inputs: inputs(), paused: paused || document.hidden }, 'built');
+  const mineNow = ++turn, w = spawn(); loading = true; board.lamp('load', true); paintSpeed(); const r = await ask(w, { type: 'program', files, top, inputs: inputs(), paused: paused || document.hidden, baud: +baud.value }, 'built');
   if (mineNow !== turn) { w.terminate(); return { ...r, late: true }; } loading = false; setTimeout(() => { if (!loading) board.lamp('load', false); }, 300); if (!r.ok) { w.terminate(); paintSpeed(); return r; }
-  drop(); chip = w; live = { name: name ?? r.top, clocks: 0, rate: null, uses: r.uses }; heard = performance.now(); w.addEventListener('message', ({ data }) => { if (chip === w) hear(data); }); w.addEventListener('error', (e) => { if (chip === w) halt({ kind: 'error', text: `The simulator itself failed here: ${e.message}` }); }); feed(); hold(); lcdHint(); paintSpeed(); return r;
+  drop(); chip = w; live = { name: name ?? r.top, clocks: 0, rate: null, uses: r.uses }; heard = performance.now(); w.addEventListener('message', ({ data }) => { if (chip === w) hear(data); }); w.addEventListener('error', (e) => { if (chip === w) halt({ kind: 'error', text: `The simulator itself failed here: ${e.message}` }); }); feed(); hold(); term.open(live.uses); paintHint(); paintSpeed(); return r;
 }
 function hear(m) {
   heard = performance.now(); if (m.type === 'stopped') { halt(m.note); return; } if (m.type !== 'frame') return;
-  if (m.lights) board.lights(m.lights); if (m.lcd) { board.screen(m.lcd); live.lcd = m.lcd; lcdHint(); } live.clocks = m.clocks; live.rate = m.rate; paintSpeed();
+  if (m.lights) board.lights(m.lights); if (m.lcd) { board.screen(m.lcd); live.lcd = m.lcd; paintHint(); } if (m.serial) { live.serial = m.serial; if (m.serial.got.length) term.write(m.serial.got); paintHint(); } live.clocks = m.clocks; live.rate = m.rate; paintSpeed();
 }
 function halt(note) { drop(); show({ notes: [note] }); say('The design stopped.'); }
 let beat = performance.now(); setInterval(() => { const now = performance.now(); if (now - beat > 3000) heard = now; beat = now; if (chip && !paused && !document.hidden && now - heard > WAIT) halt({ kind: 'error', text: 'The design stopped answering. A loop that never ends can cause that.' }); }, 1000);
@@ -61,8 +64,8 @@ function paintSpeed() {
   const mhz = live?.rate / 1e6; speed.textContent = !on ? 'Power off' : !chip ? (loading ? 'Loading' : 'No design in the chip') : paused ? `${live.name}: paused at clock ${live.clocks.toLocaleString('en-US')}` : live.rate === null ? live.name : mhz > 49 ? `${live.name}: 50 MHz` : `${live.name}: ${mhz >= 10 ? mhz.toFixed(0) : mhz.toPrecision(2)} of 50 MHz`;
   speed.title = chip && !paused && mhz <= 49 ? 'This device cannot keep up with the real clock, so everything on the board runs slower than on a real one.' : ''; stepBtn.disabled = !chip || !paused;
 }
-function lcdHint() {
-  const { lcd, uses } = live, text = uses.lcd && !uses.lcdOn ? 'The LCD has no power. Add the output LCD_ON to the top module and set it to 1.' : lcd?.thin ? 'Some LCD_EN pulses were shorter than 12 clocks (240 ns), so the LCD did not see them.' : lcd?.lost ? `The LCD was still busy and missed ${lcd.lost === 1 ? '1 byte' : `${lcd.lost.toLocaleString('en-US')} bytes`}. It needs 40 µs after each byte, 1.6 ms after a clear, and 20 ms after the start.` : '';
+function paintHint() {
+  const { lcd, uses, serial } = live, text = uses.lcd && !uses.lcdOn ? 'The LCD has no power. Add the output LCD_ON to the top module and set it to 1.' : lcd?.thin ? 'Some LCD_EN pulses were shorter than 12 clocks (240 ns), so the LCD did not see them.' : lcd?.lost ? `The LCD was still busy and missed ${lcd.lost === 1 ? '1 byte' : `${lcd.lost.toLocaleString('en-US')} bytes`}. It needs 40 µs after each byte, 1.6 ms after a clear, and 20 ms after the start.` : serial?.stuck ? 'UART_TXD stays at 0, so the terminal sees no bytes. The line must rest at 1 between them.' : serial?.bad ? `The terminal got ${serial.bad === 1 ? '1 byte' : `${serial.bad.toLocaleString('en-US')} bytes`} without a stop bit. At ${baud.value} baud one bit lasts ${Math.round(50e6 / baud.value)} clocks.` : '';
   if (hint.textContent !== text) hint.textContent = text; hint.hidden = !text;
 }
 

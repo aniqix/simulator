@@ -98,6 +98,17 @@
 .fp-speed { flex: none; font-variant-numeric: tabular-nums; }
 .fp-hint { flex: none; margin: 0 16px; padding: 8px 12px; border-radius: var(--r-sm); background: var(--warning-container); color: var(--on-surface); font-size: 13px; line-height: 20px; }
 
+/* the terminal at the other end of the RS-232 cable */
+.fp-term { flex: none; margin-top: 8px; padding: 4px 16px 0; border-top: 1px solid var(--outline-variant); }
+.fp-term-bar { display: flex; align-items: center; gap: 8px; font-size: 13px; line-height: 20px; }
+.fp-term-bar h2 { flex: 1; margin: 0; font-size: 13px; line-height: 20px; font-weight: 500; }
+.fp-term-bar label { display: flex; align-items: center; gap: 8px; }
+.fp-term-bar .input { width: auto; height: 32px; font-size: 13px; }
+.fp-term pre { height: 88px; margin: 4px 0 8px; padding: 4px 12px; overflow-y: auto; border: 1px solid var(--outline-variant); border-radius: var(--r-sm); background: var(--surface-lowest); font: 400 13px/20px var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+.fp-term pre:empty::before { content: 'Nothing received yet'; color: var(--on-surface-variant); }
+.fp-term form .input { height: 36px; font-family: var(--mono); font-size: 13px; }
+@media (max-height: 500px) { .fp-term pre { height: 48px; } }
+
 .fp-files { display: flex; align-items: center; flex: none; padding-right: 8px; border-bottom: 1px solid var(--outline-variant); }
 .fp-files .panel-tabs { flex: 1; min-width: 0; justify-content: flex-start; gap: 20px; border: 0; }
 .fp-files .panel-tabs button { font-family: var(--mono); font-size: 13px; }
@@ -167,6 +178,7 @@
   .fpga-page .board-host { flex: none; }
   .fpga-page .pane-foot { flex-wrap: wrap; gap: 0 16px; min-height: 68px; align-content: flex-start; }
   .fp-waves { height: auto; }
+  .fp-term form .input { height: 44px; font-size: 16px; } /* a smaller size makes an iPhone zoom in */
   .wv-host { flex: 1 0 340px; }
   .wv-out { max-height: 240px; }
   .wv-box { grid-template-columns: 132px minmax(0, 1fr); }
