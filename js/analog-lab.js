@@ -984,5 +984,5 @@ $('#examBtn').addEventListener('click', openExam);
   const v = q.get('view');
   if (q.get('exam')) openExam();
   else if (e) open(e, ['overview', 'reference', 'practice', 'fault'].includes(v) ? v : 'overview');
-  else open(null, 'practice'); // the free breadboard is the front door
+  else open(null, 'practice'); // no experiment named: the free board
 })();

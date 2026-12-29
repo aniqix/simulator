@@ -31,6 +31,51 @@
 .cc-bands i:last-child { margin-left: 6px; }
 .cc-names { color: var(--on-surface-variant); }
 
+/* ---------- cards that lead to a page: home and Theory ---------- */
+.picks { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 16px; margin-bottom: 16px; }
+.picks--main { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.pick { display: flex; flex-direction: column; border-radius: var(--r-lg); background: var(--surface-low); overflow: hidden; text-decoration: none; transition: background-color .15s var(--ease); }
+.pick:hover { background: var(--surface-high); }
+.pick:focus-visible { border-radius: var(--r-lg); }
+.pick svg { width: 100%; height: auto; }
+.pick__text { display: grid; gap: 4px; padding: 16px 20px 20px; color: var(--on-surface-variant); }
+.pick b { font-size: 16px; line-height: 24px; color: var(--on-surface); }
+.picks--main b { font-size: 22px; line-height: 28px; font-weight: 400; }
+.th-course { margin-bottom: 40px; }
+.th-filter { display: grid; gap: 12px; margin: 8px 0 32px; }
+.th-filter > div { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.th-filter span { width: 72px; color: var(--on-surface-variant); }
+.th-chip { min-height: 32px; padding: 0 12px; border: 1px solid var(--outline-variant); border-radius: var(--r-sm); background: none; font-size: 13px; font-weight: 500; color: var(--on-surface-variant); }
+.th-chip:hover { background: var(--surface-container); }
+.th-chip[aria-pressed="true"] { border-color: transparent; background: var(--secondary-container); color: var(--on-secondary-container); }
+.th-course h2 { margin-bottom: 16px; }
+.th-course small { margin-left: 8px; font-size: 14px; color: var(--on-surface-variant); white-space: nowrap; }
+.pk-grid { stroke: #fff; stroke-opacity: .14; }
+.pk-ch1, .pk-ch2, .pk-wire, .pk-curve, .pk-axis, .pk-load { fill: none; stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
+.pk-ch1 { stroke: var(--ch1); }
+.pk-ch2 { stroke: var(--ch2); }
+.pk-holes { stroke: #3b403d; stroke-width: 4; stroke-dasharray: 4 8; }
+.pk-pins { stroke: #9a9d93; stroke-width: 4; }
+.pk-name { fill: #e2e3d9; font: 500 12px var(--mono); text-anchor: middle; }
+.pk-led { fill: var(--high); animation: pk-count 1s steps(1) infinite; }
+.pk-curve { stroke: var(--outline); stroke-width: 1.5; }
+.pk-axis { stroke: var(--on-surface); stroke-width: 1.5; }
+.pk-load { stroke: var(--primary); }
+.pk-q { fill: var(--primary); stroke: var(--surface-container); stroke-width: 2; animation: pk-swing 2s ease-in-out infinite alternate; }
+.pk-run { animation: pk-scroll 4s linear infinite; }
+@keyframes pk-scroll { to { transform: translateX(-72px); } }
+@keyframes pk-count { 0% { opacity: 0; } 50% { opacity: 1; } }
+@keyframes pk-swing { from { transform: translate(-56px, -32.2px); } to { transform: translate(56px, 32.2px); } }
+@media (prefers-reduced-motion: reduce) { .pk-run, .pk-led, .pk-q { animation: none; } }
+@media (max-width: 760px) {
+  .picks { gap: 12px; margin-bottom: 12px; }
+  .picks--main { grid-template-columns: minmax(0, 1fr); }
+  .picks--main .pick { flex-direction: row; align-items: center; }
+  .picks--main svg { flex: none; align-self: stretch; width: 128px; }
+  .pick__text { padding: 12px 16px; }
+  .th-filter span { width: 100%; }
+}
+
 /* ---------- reading pages ---------- */
 .toc { position: sticky; top: var(--bar-h); z-index: 5; display: flex; gap: 8px; padding: 8px 0; background: var(--surface); overflow-x: auto; scrollbar-width: none; }
 .toc a { flex: none; display: inline-flex; align-items: center; height: 32px; padding: 0 12px; border: 1px solid var(--outline-variant); border-radius: var(--r-sm); text-decoration: none; font-size: 13px; font-weight: 500; color: var(--on-surface-variant); }
@@ -153,6 +198,7 @@
 .th-page .page-head { padding: 24px 0 16px; }
 .th-page .tk { grid-template-columns: 184px minmax(0, 1fr); gap: 40px; padding-top: 16px; }
 .th-page .tk-nav { padding-top: 24px; }
+@media (min-width: 901px) { .th-page .tk-link { padding-block: 8px; white-space: normal; } }
 .th { display: grid; grid-template-columns: minmax(0, 1fr) 296px; gap: 16px 32px; align-items: start; }
 .th > * { min-width: 0; }
 .th-top, .th-more { grid-column: 1 / -1; }

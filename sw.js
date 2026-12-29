@@ -1,6 +1,6 @@
 // Offline support. Every page and script is stored on the first visit, so the app keeps
 // working with no internet. When online, the newest version always loads first.
-const VERSION = 'bn-43';
+const VERSION = 'bn-45';
 const FILES = [
   "./",
   "about.html",
@@ -11,6 +11,7 @@ const FILES = [
   "assets/icon-192.png",
   "assets/icon-512.png",
   "assets/icon-maskable.png",
+  "bench.html",
   "breadboard.html",
   "css/analog-lab.css",
   "css/analog.css",
@@ -101,6 +102,24 @@ const FILES = [
   "js/theory/topic-pla.js",
   "js/theory/topic-response.js",
   "js/theory/topic-timing.js",
+  "js/theory/topic-convolve.js",
+  "js/theory/topic-crystal.js",
+  "js/theory/topic-damping.js",
+  "js/theory/topic-delay.js",
+  "js/theory/topic-drude.js",
+  "js/theory/topic-field.js",
+  "js/theory/topic-fourier.js",
+  "js/theory/topic-heat.js",
+  "js/theory/topic-heatcap.js",
+  "js/theory/topic-load.js",
+  "js/theory/topic-model.js",
+  "js/theory/topic-phasor.js",
+  "js/theory/topic-pushpull.js",
+  "js/theory/topic-special.js",
+  "js/theory/topic-step.js",
+  "js/theory/topic-three.js",
+  "js/theory/topic-uart.js",
+  "js/theory/topic-zone.js",
   "js/toolkit.js",
   "kmap.html",
   "logic-bench.html",

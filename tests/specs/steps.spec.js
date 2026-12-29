@@ -115,14 +115,14 @@ test('the changes that the digital steps ask for work', async ({ page }) => {
 
 test('overview pages show the steps and the table, and Hold stops the scope', async ({ page }) => {
   const errors = watchErrors(page);
-  await page.goto('index.html?exp=bridge');
+  await page.goto('bench.html?exp=bridge');
   await expect(page.locator('#overview ol li').filter({ hasText: 'ripple factor' })).toHaveCount(1);
   await expect(page.locator('#overview .table tbody tr')).toHaveCount(10);
   await page.goto('digital.html?exp=comparator-7485');
   await expect(page.locator('#overview .roles').first()).toContainText('A<B (7)');
   await page.goto('digital.html?exp=johnson-7474');
   await expect(page.locator('#overview ol li').filter({ hasText: 'mod-6' })).toHaveCount(1);
-  await page.goto('index.html?exp=rc-pulse&view=reference');
+  await page.goto('bench.html?exp=rc-pulse&view=reference');
   await page.locator('[data-rt="scope"]').click();
   const scope = page.locator('#refScope'), shot = () => scope.locator('canvas').evaluate(c => c.toDataURL());
   await expect(scope.locator('.scope-info')).toContainText('triggered', { timeout: 20000 });

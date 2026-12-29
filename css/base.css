@@ -192,6 +192,13 @@ kbd { display: inline-block; padding: 0 6px; border: 1px solid var(--outline-var
   .subnav { padding: 0 16px; }
 }
 
+/* the home page has no menu bar, only a line at the top */
+.home { --rail-w: 0px; --nav-h: 0px; }
+.home .rail { position: static; width: auto; height: 56px; flex-direction: row; padding: 0 8px 0 16px; }
+.home .rail__brand { display: flex; align-items: center; gap: 12px; font-size: 16px; line-height: 24px; }
+.home .rail__brand svg { width: 32px; height: 32px; }
+.home .rail .icon-btn { margin: 0 0 0 auto; }
+
 /* ---------- buttons ---------- */
 .btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 8px; flex: none;

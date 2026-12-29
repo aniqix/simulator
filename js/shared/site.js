@@ -2,11 +2,11 @@
 import { icon } from './icons.js';
 
 const REPO = 'https://github.com/aniqix/simulator';
-const ORIGINAL = 'https://github.com/abeeryaseer24/Hardware-Simulator';
+const AUTHOR = 'https://aniqix.github.io/';
 
 // five destinations; one with several pages shows them as tabs at the top
 const NAV = [
-  { label: 'Breadboard', icon: 'board', pages: [{ href: 'index.html', label: 'Breadboard', key: 'analog' }] },
+  { label: 'Breadboard', icon: 'board', pages: [{ href: 'bench.html', label: 'Breadboard', key: 'analog' }] },
   { label: 'Digital', icon: 'digital', pages: [
     { href: 'digital.html', label: 'Breadboard', key: 'digital' },
     { href: 'fpga.html', label: 'FPGA board', key: 'fpga' },
@@ -17,12 +17,11 @@ const NAV = [
     { href: 'kmap.html', label: 'K-map', key: 'kmap' },
     { href: 'netlist.html', label: 'PSpice netlist', key: 'netlist' },
   ] },
-  { label: 'Reference', icon: 'reference', pages: [
-    { href: 'breadboard.html', label: 'Breadboard basics', key: 'breadboard' },
-    { href: 'theory.html', label: 'Theory', key: 'theory' },
-    { href: 'revision.html', label: 'Revision sheet', key: 'revision' },
+  { label: 'Theory', icon: 'reference', pages: [
+    { href: 'theory.html', label: 'Topics', key: 'theory' },
     { href: 'hardware.html', label: 'Transformer and DC machines', key: 'hardware' },
-    { href: 'about.html', label: 'About', key: 'about' },
+    { href: 'breadboard.html', label: 'Breadboard basics', key: 'breadboard' },
+    { href: 'revision.html', label: 'Revision sheet', key: 'revision' },
   ] },
 ];
 
@@ -36,11 +35,13 @@ const LOGO = `
 
 export function mountChrome(active) {
   const here = NAV.find(n => n.pages.some(p => p.key === active));
+  const home = active === 'home'; // its cards are the menu, so the bar would only repeat them
+  document.body.classList.toggle('home', home);
   const bar = document.createElement('header');
   bar.className = 'rail';
   bar.innerHTML = `
     <a class="rail__brand" href="index.html">${LOGO}<span>Simulator</span></a>
-    <nav class="rail__nav" aria-label="Main">${NAV.map(n => `<a href="${n.pages[0].href}"${n === here ? ' aria-current="page"' : ''}><span class="rail__icon">${icon(n === here ? n.icon + 'On' : n.icon)}</span>${n.label}</a>`).join('')}</nav>
+    ${home ? '' : `<nav class="rail__nav" aria-label="Main">${NAV.map(n => `<a href="${n.pages[0].href}"${n === here ? ' aria-current="page"' : ''}><span class="rail__icon">${icon(n === here ? n.icon + 'On' : n.icon)}</span>${n.label}</a>`).join('')}</nav>`}
     <button class="icon-btn" id="themeBtn" type="button"></button>`;
   document.body.prepend(bar);
 
@@ -83,7 +84,7 @@ export function mountFooter() {
   f.className = 'footer';
   f.innerHTML = `
     <div class="wrap">
-      <span>Built on <a href="${ORIGINAL}">Benchnote</a> by Talha Yaseer Abeer, MIT License</span>
+      <span>Created by <a href="${AUTHOR}">Anik</a></span>
       <nav aria-label="Footer">
         <a href="about.html">About</a>
         <a href="${REPO}">Source code</a>

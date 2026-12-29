@@ -147,13 +147,13 @@ test('open TTL inputs tied only to each other read HIGH on the breadboard', asyn
 
 test('Check tries every input: a gate that is right for one row only does not pass', async ({ page }) => {
   const errors = watchErrors(page);
-  await page.goto('index.html?exp=bjt-not&view=reference');
+  await page.goto('bench.html?exp=bjt-not&view=reference');
   await page.getByRole('button', { name: 'Unlock and edit' }).click();
   await page.locator('[data-mt="check"]').click();
   await expect(page.locator('.verdict')).toHaveClass(/pass/);
   // with the input wire missing every part is still right for A = 0, so that row alone would not show it
   await page.evaluate(() => { const k = Object.keys(localStorage).find(k => k.includes('bjt-not') && localStorage[k].includes('"parts"')), d = JSON.parse(localStorage[k]); d.wires = d.wires.filter(w => w.a !== 'var2'); localStorage[k] = JSON.stringify(d); });
-  await page.goto('index.html?exp=bjt-not&view=practice');
+  await page.goto('bench.html?exp=bjt-not&view=practice');
   await page.locator('[data-mt="check"]').click();
   await expect(page.locator('.verdict')).toHaveClass(/fail/);
   await expect(page.locator('.issue-list').first()).toContainText('VAR 1 = 5 V, VAR 2 = 5 V');

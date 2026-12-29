@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Breadboard · Simulator</title>
+  <meta name="description" content="A breadboard in the browser with a power supply, function generator, multimeter, ammeters and oscilloscope, for analog parts and logic chips.">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Simulator">
+  <meta property="og:title" content="Breadboard · Simulator">
+  <meta property="og:description" content="A breadboard in the browser with a power supply, function generator, multimeter, ammeters and oscilloscope, for analog parts and logic chips.">
+  <meta property="og:url" content="https://simulator.aniqix.workers.dev/bench">
+  <meta property="og:image" content="https://simulator.aniqix.workers.dev/assets/share-card.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="A breadboard whose two probe wires turn into a yellow sine wave and a cyan rectified wave on an oscilloscope screen.">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="author" content="Talha Yaseer Abeer">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+  <meta name="theme-color" content="#f3f5e9">
+  <script>if ((document.documentElement.dataset.theme = localStorage.getItem('bn-theme') || 'light') === 'dark') document.querySelector('meta[name="theme-color"]').content = '#1a1d16';</script>
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Roboto+Flex:opsz,wght@8..144,400..500&family=Roboto+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/lab.css">
+  <link rel="stylesheet" href="css/trainer.css">
+  <link rel="stylesheet" href="css/analog-lab.css">
+</head>
+<body class="lab-page bench-page">
+  <main class="lab-main" data-full data-view="practice">
+    <header class="topbar">
+      <div class="topbar__title"><h1 id="title">Breadboard</h1></div>
+      <div class="topbar__tools" id="refTools"></div>
+      <div class="topbar__tools" id="myTools"></div>
+      <button class="btn btn--tonal" id="sideBtn" type="button" aria-haspopup="dialog">Experiments</button>
+      <button class="btn btn--primary" type="button" data-mt="check">Check <span class="badge" id="issueBadge" hidden>0</span></button>
+    </header>
+
+    <div class="lab-tabs" role="tablist" id="tabs" hidden>
+      <button role="tab" data-view="overview" aria-selected="true">Overview</button>
+      <button role="tab" data-view="reference" aria-selected="false">Reference build</button>
+      <button role="tab" data-view="practice" aria-selected="false">Practice</button>
+      <button role="tab" data-view="fault" aria-selected="false">Find the fault</button>
+      <button class="btn btn--sm btn--ghost" type="button" id="showRef">Show reference</button>
+      <button class="btn btn--sm btn--ghost" type="button" id="hideRef">Hide reference</button>
+    </div>
+
+    <section class="lab-view" data-pane="overview" id="overview" hidden></section>
+
+    <section class="lab-view is-bench" data-pane="reference" hidden>
+      <div class="stages">
+        <div class="pane is-readonly">
+          <div class="board-host" id="refHost"></div>
+          <div class="pane-foot"><div class="status-line" id="refStatus"></div></div>
+        </div>
+      </div>
+      <div class="readouts" id="refLive" aria-label="Live readings"></div>
+      <aside class="lab-panel">
+        <div class="panel-tabs" role="tablist" data-group="ref">
+          <button role="tab" data-rt="steps" aria-selected="true">Steps</button>
+          <button role="tab" data-rt="try" aria-selected="false">Instruments</button>
+          <button role="tab" data-rt="scope" aria-selected="false">Scope</button>
+          <button role="tab" data-rt="schem" aria-selected="false">Schematic</button>
+          <button role="tab" data-rt="inspect" aria-selected="false">Part</button>
+        </div>
+        <div class="panel-body" data-rp="steps" id="refSteps"></div>
+        <div class="panel-body" data-rp="try" id="refTry" hidden></div>
+        <div class="panel-body" data-rp="scope" id="refScope" hidden></div>
+        <div class="panel-body" data-rp="schem" id="refSchem" hidden></div>
+        <div class="panel-body" data-rp="inspect" id="refInspect" hidden><p class="hint">Select a part or a wire on the board to see its voltage and current.</p></div>
+      </aside>
+    </section>
+
+    <section class="lab-view is-bench" data-pane="practice">
+      <div class="stages split ref-hidden" id="split">
+        <div class="pane pane-ref is-readonly">
+          <div class="board-host" id="miniHost"></div>
+        </div>
+        <div class="pane">
+          <div class="board-host" id="myHost"></div>
+          <div class="pane-foot"><div class="status-line" id="myStatus"></div><span id="saveState"></span></div>
+        </div>
+      </div>
+      <div class="readouts" id="myLive" aria-label="Live readings"></div>
+      <aside class="lab-panel">
+        <div class="panel-tabs" role="tablist" data-group="my">
+          <button role="tab" data-mt="task" aria-selected="false" hidden>Task</button>
+          <button role="tab" data-mt="parts" aria-selected="true">Parts</button>
+          <button role="tab" data-mt="steps" aria-selected="false" hidden>Steps</button>
+          <button role="tab" data-mt="meters" aria-selected="false">Instruments</button>
+          <button role="tab" data-mt="scope" aria-selected="false">Scope</button>
+          <button role="tab" data-mt="analyse" aria-selected="false">Analyse</button>
+        </div>
+        <div class="panel-body" data-mp="task" id="myTask" hidden></div>
+        <div class="panel-body" data-mp="parts" id="myParts"></div>
+        <div class="panel-body" data-mp="steps" id="mySteps" hidden></div>
+        <div class="panel-body" data-mp="meters" id="myMeters" hidden></div>
+        <div class="panel-body" data-mp="scope" id="myScope" hidden></div>
+        <div class="panel-body" data-mp="analyse" id="myAnalyse" hidden></div>
+        <div class="panel-body" data-mp="check" id="myCheck" hidden></div>
+      </aside>
+    </section>
+  </main>
+
+  <dialog class="sheet" id="side" aria-labelledby="sideTitle">
+    <div class="sheet__head"><h2 id="sideTitle">Experiments</h2><button class="icon-btn" id="sideClose" type="button" aria-label="Close"></button></div>
+    <input class="input side-search" id="search" type="search" placeholder="Search by name or part" aria-label="Search experiments">
+    <button class="side-free" id="freeBtn" type="button"><span>Free board<small>No experiment, build anything</small></span></button>
+    <button class="side-free" id="examBtn" type="button"><span>Lab exam practice<small>A random task against the clock</small></span></button>
+    <div id="expList"></div>
+  </dialog>
+  <script type="module" src="js/analog-lab.js"></script>
+</body>
+</html>

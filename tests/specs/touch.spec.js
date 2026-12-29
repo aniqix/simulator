@@ -25,7 +25,7 @@ test('digital board: swipe over S1 does not toggle it, a tap does @phone', async
   await expect(sw).not.toHaveAttribute('aria-checked', before);
 });
 
-for (const u of ['index.html?exp=bridge&view=reference', 'digital.html?exp=decade-7seg&view=reference']) {
+for (const u of ['bench.html?exp=bridge&view=reference', 'digital.html?exp=decade-7seg&view=reference']) {
   test(`the board stays in sight while ${u.split('.')[0]} replays a build @phone`, async ({ page, isMobile }) => {
     test.skip(!isMobile, 'phone only');
     await page.goto(u);

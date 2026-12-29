@@ -1,7 +1,7 @@
 {
   "name": "Simulator",
   "short_name": "Simulator",
-  "description": "Breadboard, digital trainer, schematic and circuit tools in the browser.",
+  "description": "Breadboard, digital trainer, schematic, circuit tools and theory in the browser.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",

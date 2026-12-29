@@ -101,19 +101,19 @@ test('filters and amplifiers: cut-off, resonance and gain', async ({ page }) => 
 
 test('Check passes the reference build and catches a diode put in backwards', async ({ page }) => {
   const w = watchErrors(page);
-  await page.goto('index.html?exp=half-wave&view=reference');
+  await page.goto('bench.html?exp=half-wave&view=reference');
   await page.locator('#refHost').locator('..').getByRole('button', { name: 'Unlock and edit' }).click();
   const check = async (text) => { await page.locator('.topbar [data-mt="check"]').click(); await expect(page.locator('#checkOut')).toContainText(text); };
   await check('Your circuit works');
   await page.evaluate(() => { const k = 'bn-al-half-wave', d = JSON.parse(localStorage.getItem(k)); const p = d.parts.find(x => x.type === 'D'); p.holes.reverse(); localStorage.setItem(k, JSON.stringify(d)); });
-  await page.goto('index.html?exp=half-wave&view=practice');
+  await page.goto('bench.html?exp=half-wave&view=practice');
   await check('opposite sign');
   w.done();
 });
 
 test('a battery and a transformer can be placed, changed and shared', async ({ page }) => {
   const w = watchErrors(page);
-  await openWith(page, 'index.html', { 'bn-tour-done': '1' });
+  await openWith(page, 'bench.html', { 'bn-tour-done': '1' });
   const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem('bn-al-free') || '{"parts":[]}').parts);
   const tap = async (hole) => {
     const at = await page.evaluate(async (h) => { const { pointXY } = await import('/js/analog/atrainer.js'); const s = document.querySelector('#myHost svg'), p = pointXY(h), q = new DOMPoint(p.x, p.y).matrixTransform(s.getScreenCTM()); return [q.x, q.y]; }, hole);
@@ -139,7 +139,7 @@ test('a battery and a transformer can be placed, changed and shared', async ({ p
 });
 
 test('Find the fault names the part in every explanation', async ({ page }) => {
-  await page.goto('index.html?exp=divider');
+  await page.goto('bench.html?exp=divider');
   await page.getByText('Find the fault').first().click();
   const task = page.locator('#myTask');
   for (let i = 0; i < 12; i++) { // the fault is random, so look at a dozen

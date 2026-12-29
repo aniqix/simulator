@@ -7,7 +7,7 @@ const RC = { v: 1, parts: [{ ref: 'R1', type: 'R', holes: ['c5', 'c10'], value: 
   wires: [{ a: 'fg', b: 'a5' }, { a: 'g3', b: 'a15' }, { a: 'ch1', b: 'b5' }, { a: 'ch2', b: 'b10' }], settings: SET };
 
 async function run(page, fn, ...args) {
-  await page.goto('analog.html');
+  await page.goto('bench.html');
   return page.evaluate(async ([src, a]) => { const m = await import('/js/analog/analyse.js'); return (new Function('m', 'a', `return (${src})(m, a)`))(m, a); }, [fn.toString(), args]);
 }
 

@@ -284,3 +284,22 @@ test('response: the page follows the capacitors', async ({ page }) => {
   await slide(page, 'gm', -4); await slide(page, 'RD', 2); await slide(page, 'RS', 1); await expect(say(page)).toContainText('never falls by 3 dB'); await expectCleanText(page);
   await page.getByRole('button', { name: 'CE stage' }).click(); await expect(say(page)).toContainText('the base node limits'); await slide(page, 'RS', 1); await expect(say(page)).toContainText('the collector node limits'); await expectCleanText(page); w.done();
 });
+
+test('Theory opens on cards by course, and every card opens its topic @phone', async ({ page }) => {
+  const w = watchErrors(page);
+  await page.goto('theory.html');
+  await expect(page.locator('h1:visible')).toHaveText('Theory');
+  await expect(page.locator('.th-course h2')).toHaveText([/Analog Electronics I.*EEE 2101/, /Digital Electronics.*EEE 2103/, /Solid State Physics.*EEE 2105/, /Electromechanical Energy Conversion I.*EEE 2107/, /Signals and Systems.*EEE 2109/, /Differential Equations.*MAT 2111/]);
+  const cards = await page.locator('.th-course .pick').evaluateAll((a) => a.map((x) => [x.getAttribute('href'), x.querySelector('b').textContent]));
+  expect(cards).toHaveLength(31);
+  for (const [href, title] of cards) {
+    await page.goto('theory.html');
+    await page.locator(`.pick[href="${href}"]`).click();
+    await expect(page.locator('h1:visible')).toHaveText(title);
+    await expect(page.locator(href.startsWith('#') ? '#topic section:visible svg' : '#hwView h2, #hwView h3, #hwView svg').first()).toBeVisible();
+  }
+  await page.goto('theory.html#pla');
+  await page.getByRole('link', { name: 'All topics' }).click();
+  await expect(page.locator('h1:visible')).toHaveText('Theory');
+  w.done();
+});

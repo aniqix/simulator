@@ -1,11 +1,12 @@
 // Shared pieces for the theory pictures: a plot, a legend, a clock, a table of worked numbers.
-import { el, svg, fmtSI } from '../shared/site.js';
+import { el, svg, fmtSI, slider } from '../shared/site.js';
 import { icon } from '../shared/icons.js';
 import { niceTicks } from '../analog/plot.js';
 import { body } from '../analog/schematic.js';
 
 let ids = 0;
-export const V = (v, d = 2) => (+v.toFixed(d) + 0).toFixed(d).replace('-', '−') + ' V', ohm = (v) => fmtSI(v, 'Ω');
+export const fix = (v, d = 2) => (+v.toFixed(d) + 0).toFixed(d).replace('-', '−'), num = (v, d = 3) => String(+v.toPrecision(d)).replace('-', '−');
+export const V = (v, d = 2) => fix(v, d) + ' V', ohm = (v) => fmtSI(v, 'Ω');
 const minus = (v) => String(v).replace('-', '−');
 
 /** One choice out of a few. options: [[value, text]] */
@@ -55,7 +56,16 @@ export function plot(W, H, { x: [x0, x1], y: [y0, y1], xLabel = '', yLabel = '',
   text((m.l + W - m.r) / 2, H - m.b + 33, xLabel, 'th-l', 'middle'); text(m.l, m.t - 10, yLabel, 'th-l');
   add('rect', { x: m.l, y: m.t, width: W - m.l - m.r, height: H - m.t - m.b }, add('clipPath', { id }));
   const g = add('g', { 'clip-path': `url(#${id})` });
-  const line = (pts, cls, into = g) => add('path', { d: pts.map(([a, b], i) => (i ? 'L' : 'M') + X(a).toFixed(1) + ',' + Y(b).toFixed(1)).join(' '), class: cls }, into);
+  const d = (pts) => pts.map(([a, b], i) => (i ? 'L' : 'M') + X(a).toFixed(1) + ',' + Y(b).toFixed(1)).join(' ');
+  const line = (pts, cls, into = g) => add('path', { d: d(pts), class: cls }, into);
+  /** Path strings for a picture that moves: samples with a ring on top, and an arrow from one point to another. */
+  const stem = (pts) => pts.map(([a, b]) => `M${X(a).toFixed(1)},${Y(0).toFixed(1)} V${Y(b).toFixed(1)} m-3,0 a3,3 0 1,0 6,0 a3,3 0 1,0 -6,0`).join(' ');
+  const vec = ([a, b], [c, e]) => {
+    const x = X(c), y = Y(e), t = Math.atan2(y - Y(b), x - X(a)), h = Math.min(9, Math.hypot(x - X(a), y - Y(b)) / 2), end = (s) => `${(x - h * Math.cos(t + s)).toFixed(1)},${(y - h * Math.sin(t + s)).toFixed(1)}`;
+    return `M${X(a).toFixed(1)},${Y(b).toFixed(1)} L${x.toFixed(1)},${y.toFixed(1)} M${end(0.45)} L${x.toFixed(1)},${y.toFixed(1)} L${end(-0.45)}`;
+  };
+  /** The values under a pointer event. */
+  const at = (e) => { const r = root.getBoundingClientRect(); return [x0 + (e.clientX - r.left - m.l) / (W - m.l - m.r) * (x1 - x0), y0 + (H - m.b - e.clientY + r.top) / (H - m.t - m.b) * (y1 - y0)]; };
   /** Values under the pointer. read(x) gives the lines of the tip, or null. */
   const hover = (read) => {
     const hair = add('line', { y1: m.t, y2: H - m.b, class: 'th-hair', visibility: 'hidden' }), tip = el('div', { class: 'th-tip', hidden: true });
@@ -68,8 +78,13 @@ export function plot(W, H, { x: [x0, x1], y: [y0, y1], xLabel = '', yLabel = '',
     });
     root.addEventListener('pointerleave', () => { hair.setAttribute('visibility', 'hidden'); tip.hidden = true; });
   };
-  return { root, X, Y, W, H, m, g, add, text, line, hover };
+  return { root, X, Y, W, H, m, g, add, text, line, hover, d, stem, vec, at };
 }
+
+/** Puts plots into the picture, one under the other. */
+export const panes = (box, ...plots) => box.replaceChildren(...plots.map(p => el('div', { class: 'th-pane' }, p.root)));
+/** Two plots beside each other, for panes(). */
+export const pair = (...plots) => ({ root: el('div', { class: 'th-pair' }, ...plots.map(p => el('div', { class: 'th-pane' }, p.root))) });
 
 /** Arrow keys move between the drawn cells of a grid, Enter and Space use the one in focus. */
 export function gridKeys(e, box, row, col, act) {
@@ -94,7 +109,21 @@ export function player(box, frame) {
   const paint = () => { btn.innerHTML = icon(on ? 'pause' : 'play'); btn.title = on ? 'Pause' : 'Play'; btn.setAttribute('aria-label', btn.title); };
   const tick = (now) => { if (on && box.offsetParent) { t += Math.min(0.1, (now - last) / 1000); frame(t); } last = now; requestAnimationFrame(tick); };
   paint(); requestAnimationFrame(tick);
-  return Object.assign(btn, { stop: () => { on = false; paint(); } });
+  return Object.assign(btn, { stop: () => { on = false; paint(); }, start: () => { on = true; paint(); } });
+}
+
+/** Moves a slider from the program, without calling its function. */
+export function setRow(row, v, text) { const box = row.querySelector('.ins-box'); row.querySelector('[type=range]').value = v; row.querySelector('output').textContent = text; if (document.activeElement !== box) box.value = +v.toPrecision(3); }
+
+/** A slider that moves by itself until it is touched. show(value, touched) redraws what follows it. */
+export function runner(ui, label, [lo, hi, step], start, fmt, speed, show) {
+  let v = start, last = 0;
+  const live = (how) => ui.say.setAttribute('aria-live', how); // a text that changes all the time is not read aloud
+  const row = slider(label, start, lo, hi, step, fmt, (x) => { btn.stop(); live('polite'); v = x; show(v, true); });
+  const paint = () => setRow(row, step === 1 ? Math.floor(v) : v, fmt(v));
+  const btn = player(ui.box, (t) => { v += (t - last) * speed; last = t; if (v > hi) v = lo; live('off'); paint(); show(v); });
+  ui.side.prepend(row);
+  return { btn, get v() { return v; }, set v(x) { v = x; paint(); } };
 }
 
 /** A button that opens a circuit on the Schematic page. */
@@ -103,7 +132,7 @@ export const openSchematic = (get) => el('button', { class: 'btn btn--tonal', ty
 /** A drawing 500 wide with a few helpers. Wires and resistors look as in Schematic. */
 export function board(H, label) {
   const root = svg('svg', { viewBox: `0 0 500 ${H}`, class: 'schem th-ckt', role: 'img', 'aria-label': label }), under = svg('g'), top = svg('g'); root.append(under, top);
-  const add = (tag, a, into = top) => { const n = svg(tag, a); into.append(n); return n; }, text = (x, y, str, cls = 'th-t', anchor = 'start') => { add('text', { x, y, class: cls, 'text-anchor': anchor }).textContent = str; };
+  const add = (tag, a, into = top) => { const n = svg(tag, a); into.append(n); return n; }, text = (x, y, str, cls = 'th-t', anchor = 'start') => { const n = add('text', { x, y, class: cls, 'text-anchor': anchor }); n.textContent = str; return n; };
   return {
     root, add, text, wire: (...p) => add('path', { d: 'M' + p.map(q => q.join(',')).join(' L'), class: 'sc-w' }), dot: (x, y) => add('circle', { cx: x, cy: y, r: 3, class: 'sc-dot' }),
     part(type, x, y1, y2) { const g = body(type, y2 - y1, {}); g.setAttribute('transform', `translate(${x},${y1}) rotate(90)`); top.append(g); },

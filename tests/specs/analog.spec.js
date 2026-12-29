@@ -26,7 +26,7 @@ test('a reference experiment opens and runs', async ({ page }) => {
 
 test('Check on an empty free board says so @phone', async ({ page }) => {
   const w = watchErrors(page);
-  await page.goto('index.html');
+  await page.goto('bench.html');
   await page.locator('.topbar [data-mt="check"]').click();
   await expect(page.locator('#myCheck')).toContainText('Your board is empty.');
   await expect(page.locator('#myCheck')).not.toContainText('null');

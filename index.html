@@ -4,18 +4,19 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Simulator</title>
-  <meta name="description" content="A breadboard in the browser with a power supply, function generator, multimeter, ammeters and oscilloscope, for analog parts and logic chips.">
+  <script>/* links shared while the breadboard was the home page */ if (/[?&](exp|exam)=/.test(location.search) || location.hash.startsWith('#c=')) location.replace('bench.html' + location.search + location.hash);</script>
+  <meta name="description" content="An electronics lab in the browser: a breadboard with bench instruments, logic chips and an FPGA board, and theory you can move with sliders.">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Simulator">
-  <meta property="og:title" content="Simulator · breadboard and circuit lab">
-  <meta property="og:description" content="A breadboard in the browser with a power supply, function generator, multimeter, ammeters and oscilloscope, for analog parts and logic chips.">
+  <meta property="og:title" content="Simulator · circuits, logic and theory">
+  <meta property="og:description" content="An electronics lab in the browser: a breadboard with bench instruments, logic chips and an FPGA board, and theory you can move with sliders.">
   <meta property="og:url" content="https://simulator.aniqix.workers.dev/">
   <meta property="og:image" content="https://simulator.aniqix.workers.dev/assets/share-card.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="A breadboard whose two probe wires turn into a yellow sine wave and a cyan rectified wave on an oscilloscope screen.">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="author" content="Talha Yaseer Abeer">
+  <meta name="author" content="Anik">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
   <meta name="theme-color" content="#f3f5e9">
@@ -25,93 +26,25 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Roboto+Flex:opsz,wght@8..144,400..500&family=Roboto+Mono:wght@400;500&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/base.css">
-  <link rel="stylesheet" href="css/lab.css">
-  <link rel="stylesheet" href="css/trainer.css">
-  <link rel="stylesheet" href="css/analog-lab.css">
+  <link rel="stylesheet" href="css/guide.css">
 </head>
-<body class="lab-page bench-page">
-  <main class="lab-main" data-full data-view="practice">
-    <header class="topbar">
-      <div class="topbar__title"><h1 id="title">Breadboard</h1></div>
-      <div class="topbar__tools" id="refTools"></div>
-      <div class="topbar__tools" id="myTools"></div>
-      <button class="btn btn--tonal" id="sideBtn" type="button" aria-haspopup="dialog">Experiments</button>
-      <button class="btn btn--primary" type="button" data-mt="check">Check <span class="badge" id="issueBadge" hidden>0</span></button>
-    </header>
-
-    <div class="lab-tabs" role="tablist" id="tabs" hidden>
-      <button role="tab" data-view="overview" aria-selected="true">Overview</button>
-      <button role="tab" data-view="reference" aria-selected="false">Reference build</button>
-      <button role="tab" data-view="practice" aria-selected="false">Practice</button>
-      <button role="tab" data-view="fault" aria-selected="false">Find the fault</button>
-      <button class="btn btn--sm btn--ghost" type="button" id="showRef">Show reference</button>
-      <button class="btn btn--sm btn--ghost" type="button" id="hideRef">Hide reference</button>
+<body>
+  <main class="wrap">
+    <header class="page-head"><h1>What do you want to simulate?</h1></header>
+    <div class="picks picks--main">
+      <a class="pick" href="bench.html"><svg viewBox="0 0 240 160" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="240" height="160" fill="var(--screen)"/><path class="pk-grid" d="M24 0V160M72 0V160M120 0V160M168 0V160M216 0V160M0 32H240M0 80H240M0 128H240"/><g class="pk-run"><path class="pk-ch1" d="M0 48 c13.1 -36 22.9 -36 36 0 c13.1 36 22.9 36 36 0 c13.1 -36 22.9 -36 36 0 c13.1 36 22.9 36 36 0 c13.1 -36 22.9 -36 36 0 c13.1 36 22.9 36 36 0 c13.1 -36 22.9 -36 36 0 c13.1 36 22.9 36 36 0 c13.1 -36 22.9 -36 36 0 c13.1 36 22.9 36 36 0"/><path class="pk-ch2" d="M0 128 c13.1 -36 22.9 -36 36 0 h36 c13.1 -36 22.9 -36 36 0 h36 c13.1 -36 22.9 -36 36 0 h36 c13.1 -36 22.9 -36 36 0 h36 c13.1 -36 22.9 -36 36 0 h36"/></g></svg><span class="pick__text"><b>Electronics</b><span>A breadboard with a power supply, function generator, multimeter and oscilloscope.</span></span></a>
+      <a class="pick" href="digital.html"><svg viewBox="0 0 240 160" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="240" height="160" fill="var(--plastic)"/><path class="pk-holes" d="M18 68H224M18 80H224M18 128H224M18 140H224"/><path class="pk-wire" stroke="#3f8f4f" d="M60 36V52Q60 60 66 64T72 84"/><path class="pk-wire" stroke="#e07b28" d="M100 36V52Q100 60 94 64T88 84"/><path class="pk-wire" stroke="#7a4fb0" d="M140 36V52Q140 60 122 64T104 84"/><path class="pk-wire" stroke="#1f7a8c" d="M180 36V52Q180 60 150 64T120 84"/><path class="pk-pins" d="M72 84V120M88 84V120M104 84V120M120 84V120M136 84V120M152 84V120M168 84V120"/><rect x="60" y="88" width="120" height="28" rx="3" fill="#2b2e29"/><path d="M60 96a6 6 0 0 1 0 12" fill="#55594f"/><text x="122" y="107" class="pk-name">74LS93</text><circle cx="60" cy="28" r="11" fill="#5a1717"/><circle class="pk-led" style="animation-duration:1s" cx="60" cy="28" r="11"/><circle cx="100" cy="28" r="11" fill="#5a1717"/><circle class="pk-led" style="animation-duration:2s" cx="100" cy="28" r="11"/><circle cx="140" cy="28" r="11" fill="#5a1717"/><circle class="pk-led" style="animation-duration:4s" cx="140" cy="28" r="11"/><circle cx="180" cy="28" r="11" fill="#5a1717"/><circle class="pk-led" style="animation-duration:8s" cx="180" cy="28" r="11"/></svg><span class="pick__text"><b>Digital</b><span>Logic chips with switches and LEDs, and an FPGA board that runs your Verilog.</span></span></a>
+      <a class="pick" href="theory.html"><svg viewBox="0 0 240 160" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="240" height="160" fill="var(--surface-container)"/><path class="pk-curve" d="M28 136C34 118 36 112 56 112L220 107M28 136C34 93 36 87 56 87L220 82M28 136C34 68 36 62 56 62L220 57M28 136C34 43 36 37 56 37L220 32"/><path class="pk-axis" d="M28 14V136H226"/><path class="pk-load" d="M28 28L216 136"/><circle class="pk-q" cx="122" cy="82" r="7"/></svg><span class="pick__text"><b>Theory</b><span>Curves, waveforms and machines that move when you change a value.</span></span></a>
     </div>
-
-    <section class="lab-view" data-pane="overview" id="overview" hidden></section>
-
-    <section class="lab-view is-bench" data-pane="reference" hidden>
-      <div class="stages">
-        <div class="pane is-readonly">
-          <div class="board-host" id="refHost"></div>
-          <div class="pane-foot"><div class="status-line" id="refStatus"></div></div>
-        </div>
-      </div>
-      <div class="readouts" id="refLive" aria-label="Live readings"></div>
-      <aside class="lab-panel">
-        <div class="panel-tabs" role="tablist" data-group="ref">
-          <button role="tab" data-rt="steps" aria-selected="true">Steps</button>
-          <button role="tab" data-rt="try" aria-selected="false">Instruments</button>
-          <button role="tab" data-rt="scope" aria-selected="false">Scope</button>
-          <button role="tab" data-rt="schem" aria-selected="false">Schematic</button>
-          <button role="tab" data-rt="inspect" aria-selected="false">Part</button>
-        </div>
-        <div class="panel-body" data-rp="steps" id="refSteps"></div>
-        <div class="panel-body" data-rp="try" id="refTry" hidden></div>
-        <div class="panel-body" data-rp="scope" id="refScope" hidden></div>
-        <div class="panel-body" data-rp="schem" id="refSchem" hidden></div>
-        <div class="panel-body" data-rp="inspect" id="refInspect" hidden><p class="hint">Select a part or a wire on the board to see its voltage and current.</p></div>
-      </aside>
-    </section>
-
-    <section class="lab-view is-bench" data-pane="practice">
-      <div class="stages split ref-hidden" id="split">
-        <div class="pane pane-ref is-readonly">
-          <div class="board-host" id="miniHost"></div>
-        </div>
-        <div class="pane">
-          <div class="board-host" id="myHost"></div>
-          <div class="pane-foot"><div class="status-line" id="myStatus"></div><span id="saveState"></span></div>
-        </div>
-      </div>
-      <div class="readouts" id="myLive" aria-label="Live readings"></div>
-      <aside class="lab-panel">
-        <div class="panel-tabs" role="tablist" data-group="my">
-          <button role="tab" data-mt="task" aria-selected="false" hidden>Task</button>
-          <button role="tab" data-mt="parts" aria-selected="true">Parts</button>
-          <button role="tab" data-mt="steps" aria-selected="false" hidden>Steps</button>
-          <button role="tab" data-mt="meters" aria-selected="false">Instruments</button>
-          <button role="tab" data-mt="scope" aria-selected="false">Scope</button>
-          <button role="tab" data-mt="analyse" aria-selected="false">Analyse</button>
-        </div>
-        <div class="panel-body" data-mp="task" id="myTask" hidden></div>
-        <div class="panel-body" data-mp="parts" id="myParts"></div>
-        <div class="panel-body" data-mp="steps" id="mySteps" hidden></div>
-        <div class="panel-body" data-mp="meters" id="myMeters" hidden></div>
-        <div class="panel-body" data-mp="scope" id="myScope" hidden></div>
-        <div class="panel-body" data-mp="analyse" id="myAnalyse" hidden></div>
-        <div class="panel-body" data-mp="check" id="myCheck" hidden></div>
-      </aside>
-    </section>
+    <div class="picks">
+      <a class="pick" href="sandbox.html"><span class="pick__text"><b>Schematic</b><span>Draw a circuit as symbols and watch it run.</span></span></a>
+      <a class="pick" href="toolkit.html"><span class="pick__text"><b>Tools</b><span>Calculators, K-map solver and PSpice netlists.</span></span></a>
+    </div>
   </main>
-
-  <dialog class="sheet" id="side" aria-labelledby="sideTitle">
-    <div class="sheet__head"><h2 id="sideTitle">Experiments</h2><button class="icon-btn" id="sideClose" type="button" aria-label="Close"></button></div>
-    <input class="input side-search" id="search" type="search" placeholder="Search by name or part" aria-label="Search experiments">
-    <button class="side-free" id="freeBtn" type="button"><span>Free board<small>No experiment, build anything</small></span></button>
-    <button class="side-free" id="examBtn" type="button"><span>Lab exam practice<small>A random task against the clock</small></span></button>
-    <div id="expList"></div>
-  </dialog>
-  <script type="module" src="js/analog-lab.js"></script>
+  <script type="module">
+    import { mountChrome, mountFooter } from './js/shared/site.js';
+    mountChrome('home');
+    mountFooter();
+  </script>
 </body>
 </html>

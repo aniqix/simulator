@@ -1,8 +1,8 @@
 // Every page loads and runs its scripts without errors.
 const { test, expect } = require('@playwright/test');
-const { watchErrors, expectCleanText } = require('./helpers');
+const { watchErrors, expectCleanText, DIVIDER } = require('./helpers');
 
-const PAGES = ['index.html', 'analog.html', 'practice.html', 'digital.html', 'fpga.html', 'kmap.html', 'netlist.html', 'sandbox.html',
+const PAGES = ['index.html', 'bench.html', 'analog.html', 'practice.html', 'digital.html', 'fpga.html', 'kmap.html', 'netlist.html', 'sandbox.html',
   'breadboard.html', 'revision.html', 'theory.html', 'toolkit.html', 'about.html', 'hardware.html'];
 
 for (const p of PAGES) {
@@ -17,11 +17,33 @@ for (const p of PAGES) {
   });
 }
 
-test('navigation reaches every section', async ({ page }) => {
+test('navigation reaches every section, and the home page does not repeat it', async ({ page }) => {
   await page.goto('index.html');
-  for (const name of ['Breadboard', 'Digital', 'Schematic', 'Tools', 'Reference']) await expect(page.locator('nav').getByText(name, { exact: true }).first()).toBeVisible();
+  await expect(page.locator('.rail__nav')).toHaveCount(0);
+  await expect(page.locator('footer')).toContainText('Created by Anik');
+  await expect(page.getByRole('link', { name: 'About' })).toBeVisible();
+  await page.goto('bench.html');
+  for (const name of ['Breadboard', 'Digital', 'Schematic', 'Tools', 'Theory']) await expect(page.locator('nav').getByText(name, { exact: true }).first()).toBeVisible();
   await page.goto('breadboard.html');
-  for (const name of ['Revision sheet', 'Transformer and DC machines', 'About']) await expect(page.locator('nav').getByText(name, { exact: true }).first()).toBeVisible();
+  for (const name of ['Topics', 'Revision sheet', 'Transformer and DC machines']) await expect(page.locator('nav').getByText(name, { exact: true }).first()).toBeVisible();
+});
+
+test('the home page leads to electronics, digital and theory @phone', async ({ page }) => {
+  for (const [name, h] of [['Electronics', 'Breadboard'], ['Digital', 'Digital breadboard'], ['Theory', 'Theory']]) {
+    await page.goto('index.html');
+    await page.locator('.picks--main .pick', { hasText: name }).first().click();
+    await expect(page.locator('h1:visible')).toHaveText(h);
+  }
+});
+
+test('links shared while the breadboard was the home page still open it', async ({ page }) => {
+  await page.goto('index.html?exp=divider&view=reference');
+  await expect(page).toHaveURL(/bench\.html\?exp=divider&view=reference$/);
+  await expect(page.locator('#refHost g.apart').first()).toBeAttached();
+  const hash = await page.evaluate(async (d) => (await import('./js/shared/share.js')).encodeCircuit(d), DIVIDER);
+  page.on('dialog', (d) => d.accept());
+  await page.goto('index.html#c=' + hash);
+  await expect(page.locator('#myHost g.apart')).toHaveCount(2);
 });
 
 test('the chosen theme is applied again on every page', async ({ page }) => {

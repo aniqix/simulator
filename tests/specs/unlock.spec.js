@@ -7,7 +7,7 @@ const slide = (page, box, v) => page.locator(`${box} input[type=range]`).first()
 
 test('breadboard: unlocking copies the circuit and its instrument settings to Practice', async ({ page }) => {
   const errors = watchErrors(page);
-  await page.goto('index.html?exp=divider&view=reference');
+  await page.goto('bench.html?exp=divider&view=reference');
   await page.getByRole('button', { name: 'Back' }).click(); // stepping used to cut the sliders off
   await page.getByRole('button', { name: 'Next' }).click();
   await slide(page, '#refTry', 6);
@@ -27,7 +27,7 @@ test('breadboard: unlocking copies the circuit and its instrument settings to Pr
   errors.done();
 });
 
-for (const [name, url, key, count] of [['breadboard', 'index.html?exp=divider', 'bn-al-divider', (d) => d.parts.length], ['digital', 'digital.html?exp=half-adder', 'bn-dl-half-adder', (d) => d.chips.length]]) {
+for (const [name, url, key, count] of [['breadboard', 'bench.html?exp=divider', 'bn-al-divider', (d) => d.parts.length], ['digital', 'digital.html?exp=half-adder', 'bn-dl-half-adder', (d) => d.chips.length]]) {
   test(`${name}: a circuit of your own is replaced only after a yes, and Undo returns it`, async ({ page }) => {
     const own = name === 'digital' ? { v: 1, chips: [{ type: '7404', col: 5, ref: 'U1' }], wires: [], switches: [], segMode: 'cc' } : { v: 1, parts: [{ ref: 'R1', type: 'R', holes: ['a1', 'a6'], value: 470 }], wires: [] };
     await page.goto(url); await page.evaluate(([k, d]) => localStorage.setItem(k, JSON.stringify(d)), [key, own]);
