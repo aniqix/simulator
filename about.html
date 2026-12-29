@@ -41,6 +41,8 @@
         <dd>Resistors, capacitors, inductors, diodes, transistors, the 741, a 555, a 7805, batteries, a mains transformer and logic chips on one board, with a power supply, function generator, multimeter, two ammeters and a two-channel oscilloscope. The common analog lab experiments are built in, with a check, a hidden fault to find and a timed exam.</dd>
         <dt><a href="digital.html">Digital</a></dt>
         <dd>33 TTL chips from gates to counters and shift registers, with switches, LEDs, a 7-segment display, a clock and a logic probe. It reports unpowered chips, floating inputs, shorts and outputs that fight each other.</dd>
+        <dt><a href="fpga.html">FPGA board</a></dt>
+        <dd>A DE2-115 board that runs your own Verilog at 50 MHz, with its switches, keys, lights, digits, LCD and power button. A mistake in the code is named with its line and a hint.</dd>
         <dt><a href="sandbox.html">Schematic</a></dt>
         <dd>Draw a circuit as symbols and watch voltages and currents while it runs.</dd>
         <dt><a href="toolkit.html">Tools</a></dt>
@@ -53,11 +55,12 @@
 
     <section class="g-sec">
       <h2>How it calculates</h2>
-      <p>The digital board is reduced to electrical nodes, and every chip is evaluated until the circuit settles. The analog board is solved with modified nodal analysis and Newton-Raphson iteration, the methods SPICE uses. Its diode and transistor equations are the ones in PSpice, and its time steps adapt to the circuit.</p>
+      <p>The digital board is reduced to electrical nodes, and every chip is evaluated until the circuit settles. The analog board is solved with modified nodal analysis and Newton-Raphson iteration, the methods SPICE uses. Its diode and transistor equations are the ones in PSpice, and its time steps adapt to the circuit. On the FPGA board the Verilog is turned into a program that works out every clock edge. The results were compared with Icarus Verilog.</p>
       <h3>Where it differs from a real bench</h3>
       <ul class="g-list">
         <li>Parts are ideal, with no temperature change and no loose wires. Realistic mode on the Breadboard adds tolerance, meter error and parts that burn out.</li>
         <li>Everything stays at 27 °C, so nothing drifts as it warms up.</li>
+        <li>The FPGA board has no gate delays. Logic too slow for 50 MHz on a real chip still works here, so check the timing report in Quartus. Its keys and switches never bounce, and signals are only 0 or 1. The ports it draws but does not simulate say so when you pick them.</li>
         <li>Op-amps have a bandwidth and a slew rate, but no input offset, no bias current and no output current limit.</li>
         <li>Inductors have no winding resistance and never saturate, and the MOSFET switches without any delay.</li>
       </ul>

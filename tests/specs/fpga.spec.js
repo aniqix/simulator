@@ -1,0 +1,134 @@
+// The FPGA board: the Verilog engine against values checked with Icarus Verilog, and the page around it.
+const { test, expect } = require('@playwright/test');
+const { watchErrors, openWith, expectCleanText } = require('./helpers.js');
+
+test('24 designs give the values Icarus Verilog gives', async ({ page }) => {
+  await page.goto('about.html');
+  const r = await page.evaluate(async () => {
+    const { parse } = await import('/js/fpga/parse.js'), { compile } = await import('/js/fpga/compile.js'), text = (n) => fetch('/tests/fixtures/' + n).then(x => x.text());
+    const files = { 'fpga-cases.v': await text('fpga-cases.v'), 'fpga-cases.sv': await text('fpga-cases.sv') }, parsed = parse(files), wrong = []; let read = 0;
+    for (const [name, c] of Object.entries(JSON.parse(await text('fpga-cases.json')))) {
+      const chip = compile(parsed, name, files, { clocks: ['clk'] });
+      c.steps.forEach(([ins, outs], k) => { chip.poke(Object.fromEntries(c.ins.map((n, i) => [n, BigInt('0x' + ins[i])]))); chip.run(1); outs.forEach((v, i) => { if (v === null) return; read++; const got = BigInt(chip.read(c.outs[i])).toString(16); if (got !== v) wrong.push(`${name} step ${k} ${c.outs[i]}: ${got}, not ${v}`); }); });
+    }
+    return { read, wrong };
+  });
+  expect(r.wrong.slice(0, 5)).toEqual([]); expect(r.read).toBeGreaterThan(1500);
+});
+
+test('mistakes stop the build and name their line', async ({ page }) => {
+  await page.goto('about.html');
+  const r = await page.evaluate(async () => {
+    const { parse } = await import('/js/fpga/parse.js'), { compile } = await import('/js/fpga/compile.js');
+    const said = (body) => { const files = { 'top.v': `module top(input CLOCK_50, input [3:0] KEY, input [17:0] SW, output [17:0] LEDR);\n${body}\nendmodule` }; try { const c = compile(parse(files), 'top', files); c.poke({}); c.run(10); return c.notes.map(n => `warn ${n.line} ${n.text}`).join(' ') || 'fine'; } catch (e) { if (!e.file) throw e; return `error ${e.line} ${e.message}`; } };
+    return ['assign LEDR = SW', 'assign LEDR = sw;', 'reg q;\nalways @(posedge CLOCK_50) if (SW[0] = 1) q <= 1;', 'always @(*) LEDR = SW;', 'foo u1(CLOCK_50);', 'assign LEDR = SW;\nassign LEDR[3] = KEY[0];', 'reg q;\nalways #5 q = ~q;\nassign LEDR = q;',
+      'reg q;\nalways @(*) if (SW[0]) q = SW[1];\nassign LEDR = q;', 'wire a;\nassign a = ~a;\nassign LEDR = a;', "assign LEDR = 4'b1021;", 'logic q;\nassign LEDR = q;', 'assign LEDR = SW;'].map(said);
+  });
+  const want = [/^error [23] .*;/, /^error 2 .*SW/, /^error 3 .*==/, /^error 2 .*LEDR/, /^error 2 .*foo/, /^error 3 .*LEDR/, /^error 3 /, /^warn 3 .*latch/i, /^error \d .*settle/, /^error 2 /, /^error 2 .*SystemVerilog|^error 2 .*\.sv/, /^fine$/];
+  want.forEach((w, i) => expect(r[i]).toMatch(w));
+});
+
+test('the LCD follows its data sheet', async ({ page }) => {
+  await page.goto('about.html');
+  const r = await page.evaluate(async () => {
+    const { Lcd } = await import('/js/fpga/lcd.js'), l = new Lcd(), text = () => String.fromCharCode(...l.view().codes); let t = 0; const send = (rs, v, wait = 2500, width = 20) => { l.enable(t, 1, rs, 0, v); t += width; l.enable(t, 0, rs, 0, v); t += wait; };
+    l.power(0, true); send(0, 0x38); const early = l.lost; t += 1e6; for (const c of [0x38, 0x0c, 0x06]) send(0, c); send(0, 1, 90000); for (const c of 'Hi') send(1, c.charCodeAt(0)); send(0, 0xc0); send(1, 0x21); const a = text(), lost = l.lost;
+    send(1, 0x41, 100); send(1, 0x42); const busy = l.lost - lost; send(1, 0x43, 2500, 3); return { early, a, busy, thin: l.thin, show: l.view().show };
+  });
+  expect(r.early).toBe(1); expect(r.a).toBe('Hi'.padEnd(16) + '!'.padEnd(16)); expect(r.busy).toBe(1); expect(r.thin).toBe(1); expect(r.show).toBe(true);
+});
+
+// ---- the page
+const light = (page, name) => page.locator(`[data-light="${name}"]`).evaluate(e => +e.getAttribute('opacity') > 0.5);
+const isLit = (page, name, on = true) => expect.poll(() => light(page, name), { message: `${name} ${on ? 'on' : 'off'}` }).toBe(on);
+const digit = (page, k) => page.evaluate((k) => [0, 1, 2, 3, 4, 5, 6].map(i => +(+document.querySelector(`[data-light="HEX${k}[${i}]"]`).getAttribute('opacity') > 0.5)).join(''), k);
+const speed = (page) => page.locator('#speed'), status = (page) => page.locator('#status'), part = (page, id) => page.locator(`[data-part="${id}"]`);
+const demo = (page) => expect(speed(page)).toHaveText(/^Factory demo: .*50 MHz/, { timeout: 15000 });
+const example = async (page, id) => { await page.locator('#example').selectOption(id); await page.locator('#program').click(); await expect(status(page)).toHaveText('Running on the board', { timeout: 15000 }); };
+const design = (files, more = {}) => ({ 'bn-fpga': { v: 1, files, ...more } });
+const lcd = (page) => part(page, 'lcd');
+
+test('the board starts with the demo and runs a design', async ({ page }) => {
+  const w = watchErrors(page); await page.goto('fpga.html'); await demo(page); await expect(lcd(page)).toHaveAttribute('aria-label', 'LCD: Welcome to the / Altera DE2-115');
+  await page.locator('#program').click(); await expect(speed(page)).toHaveText(/^switches/, { timeout: 15000 }); await expect(lcd(page)).toHaveAttribute('aria-label', 'LCD: blank');
+  await part(page, 'SW3').click(); await isLit(page, 'LEDR3'); await isLit(page, 'LEDR2', false); await expect(page.locator('#info')).toHaveText('SW3 PIN_AD27. Up, logic 1.');
+  await part(page, 'SW3').click(); await isLit(page, 'LEDR3', false);
+  const k = await part(page, 'KEY2').boundingBox(); await page.mouse.move(k.x + k.width / 2, k.y + k.height / 2); await page.mouse.down(); await isLit(page, 'LEDG2'); await page.mouse.up(); await isLit(page, 'LEDG2', false);
+  await part(page, 'SW17').focus(); await page.keyboard.press('Space'); await isLit(page, 'LEDR17'); await expect(part(page, 'SW17')).toHaveAttribute('aria-checked', 'true');
+  await part(page, 'KEY0').focus(); await page.keyboard.down('Space'); await isLit(page, 'LEDG0'); await page.keyboard.up('Space'); await isLit(page, 'LEDG0', false);
+  await part(page, 'eth0').click(); await expect(page.locator('#info')).toHaveText('Ethernet port 0 Only drawn here, not simulated.'); await expectCleanText(page); w.done();
+});
+
+test('the examples do what they say', async ({ page }) => {
+  const w = watchErrors(page); await page.goto('fpga.html'); await demo(page);
+  await example(page, 'counter'); expect(await digit(page, 0)).toBe('1111110'); for (let i = 0; i < 3; i++) { await part(page, 'KEY1').focus(); await page.keyboard.press('Enter', { delay: 60 }); await page.waitForTimeout(60); } await expect.poll(() => digit(page, 0)).toBe('1111001');
+  await example(page, 'lcd'); await expect(lcd(page)).not.toHaveAttribute('aria-label', 'LCD: blank'); await expect(page.locator('#hint')).toBeHidden();
+  await example(page, 'blink'); await isLit(page, 'LEDR0'); await isLit(page, 'LEDR0', false); w.done();
+});
+
+test('power, RUN and PROG treat a design as the real board does', async ({ page }) => {
+  const w = watchErrors(page); await page.goto('fpga.html'); await demo(page); await example(page, 'switches');
+  await part(page, 'power').click(); await expect(speed(page)).toHaveText('Power off'); await page.locator('#program').click(); await expect(page.locator('.toast')).toHaveText(/board is off/);
+  await part(page, 'power').click(); await demo(page); // a design loaded at RUN is gone
+  await part(page, 'mode').click(); await page.locator('#program').click(); await expect(status(page)).toHaveText('Written to the flash chip', { timeout: 15000 }); await expect(speed(page)).toHaveText('No design in the chip');
+  await part(page, 'power').click(); await part(page, 'power').click(); await expect(speed(page)).toHaveText('No design in the chip'); // still at PROG
+  await part(page, 'power').click(); await part(page, 'mode').click(); await part(page, 'power').click(); await expect(speed(page)).toHaveText(/^switches/, { timeout: 15000 });
+  await page.reload(); await expect(speed(page)).toHaveText(/^switches/, { timeout: 15000 }); // the flash keeps it
+  await part(page, 'epcs').click(); await page.getByRole('button', { name: 'Restore the factory demo' }).click(); await part(page, 'power').click(); await part(page, 'power').click(); await demo(page); w.done();
+});
+
+test('an error blocks Program and the old design runs on', async ({ page }) => {
+  await page.goto('fpga.html'); await demo(page); await example(page, 'switches');
+  await page.locator('#code').fill('module bad(input [17:0] SW, output [17:0] LEDR);\nassign LEDR = SW\nendmodule'); await page.locator('#program').click();
+  await expect(status(page)).toHaveText('The code has an error'); await expect(page.locator('#notes li.error')).toHaveCount(1); await expect(speed(page)).toHaveText(/^switches/); await part(page, 'SW5').click(); await isLit(page, 'LEDR5');
+  await page.locator('#notes button').click(); expect(await page.evaluate(() => document.activeElement.id)).toBe('code'); await expect(page.locator('#gutter .error')).toHaveCount(1);
+  await page.locator('#code').fill('module good(input [17:0] SW, output [17:0] LEDR, output [7:0] UART);\nassign LEDR = ~SW;\nassign UART = 0;\nendmodule'); await page.locator('#code').press('Control+Enter');
+  await expect(speed(page)).toHaveText(/^good/, { timeout: 15000 }); await expect(page.locator('#notes li.warn')).toHaveText(/UART/); await isLit(page, 'LEDR0'); await isLit(page, 'LEDR5', false);
+});
+
+test('pause and step move one clock at a time', async ({ page }) => {
+  await openWith(page, 'fpga.html', design({ 'c.v': 'module c(input CLOCK_50, output [7:0] LEDG);\nreg [7:0] q = 0;\nalways @(posedge CLOCK_50) q <= q + 1;\nassign LEDG = q;\nendmodule' })); await demo(page); const step = page.getByRole('button', { name: /^Run one clock/ });
+  await expect(step).toBeDisabled(); await page.getByRole('button', { name: 'Stop the clock' }).click(); await page.locator('#program').click(); await expect(speed(page)).toHaveText('c: paused at clock 0', { timeout: 15000 });
+  await step.click(); await expect(speed(page)).toHaveText('c: paused at clock 1'); await isLit(page, 'LEDG0'); await step.click(); await isLit(page, 'LEDG1'); await isLit(page, 'LEDG0', false);
+  await page.getByRole('button', { name: 'Run the clock again' }).click(); await expect(speed(page)).toHaveText(/MHz$/);
+});
+
+test('several files, the top module and the hints', async ({ page }) => {
+  const HALF = 'module half(input a, output y);\nassign y = ~a;\nendmodule\n';
+  await openWith(page, 'fpga.html', design({ 'one.v': 'module one(input [17:0] SW, output [17:0] LEDR);\nhalf h(SW[0], LEDR[0]);\nassign LEDR[17:1] = 0;\nendmodule', 'half.v': HALF })); await demo(page);
+  await expect(page.locator('#files button')).toHaveText(['one.v', 'half.v']); await page.locator('#program').click(); await isLit(page, 'LEDR0'); await expect(page.locator('#topPick')).toBeHidden();
+  page.once('dialog', d => d.accept('two')); await page.locator('#add').click(); await expect(page.locator('#files button')).toHaveText(['one.v', 'half.v', 'two.v']);
+  await page.locator('#code').fill('module two(output [17:0] LEDR, output LCD_EN, LCD_RS, LCD_RW, output [7:0] LCD_DATA);\nassign LEDR = 4;\nassign {LCD_EN, LCD_RS, LCD_RW, LCD_DATA} = 0;\nendmodule'); await expect(page.locator('#topPick')).toBeVisible();
+  await page.locator('#program').click(); await expect(status(page)).toHaveText('Choose the top module'); await page.locator('#top').selectOption('two'); await page.locator('#program').click(); await expect(speed(page)).toHaveText(/^two/, { timeout: 15000 }); await isLit(page, 'LEDR2'); await expect(page.locator('#hint')).toHaveText(/LCD_ON/);
+  page.once('dialog', d => d.accept()); await page.locator('#remove').click(); await expect(page.locator('#files button')).toHaveText(['one.v', 'half.v']); await page.locator('#files button', { hasText: 'half.v' }).click(); await expect(page.locator('#code')).toHaveValue(HALF);
+  await page.reload(); await expect(page.locator('#files [aria-selected="true"]')).toHaveText('half.v');
+});
+
+test('typing, opening files and going back to my own code', async ({ page }) => {
+  await page.goto('fpga.html'); await demo(page); const code = page.locator('#code');
+  await page.locator('#open').setInputFiles([{ name: 'mine.v', mimeType: 'text/plain', buffer: Buffer.from('module mine(output [17:0] LEDR);\r\nassign LEDR = 1;\r\nendmodule\r\n') }, { name: 'tb_mine.v', mimeType: 'text/plain', buffer: Buffer.from('`timescale 1ns/1ps\nmodule tb_mine;\nwire [17:0] LEDR;\nmine u(LEDR);\ninitial begin #10 $display("%b", LEDR); $finish; end\nendmodule\n') }]);
+  await expect(page.locator('#files button')).toHaveText(['mine.v', 'tb_mine.v']); await expect(page.locator('#topPick')).toBeHidden(); await page.locator('#program').click(); await expect(speed(page)).toHaveText(/^mine/, { timeout: 15000 }); await isLit(page, 'LEDR0');
+  await code.fill('begin'); await code.press('End'); await code.press('Enter'); await code.press('Tab'); await code.pressSequentially('a;'); await code.press('Enter'); await code.pressSequentially('b;'); await expect(code).toHaveValue('begin\n    a;\n    b;');
+  await page.locator('#example').selectOption('blink'); await expect(page.locator('#files button')).toHaveText(['blink.v']); await page.locator('#back').click(); await expect(page.locator('#files button')).toHaveText(['mine.v', 'tb_mine.v']); await expect(code).toHaveValue('begin\n    a;\n    b;');
+});
+
+test('a design travels as a link and as a project', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']); const files = { 'gift.v': 'module gift(input [17:0] SW, output [17:0] LEDR);\nassign LEDR = SW ^ 1;\nendmodule' };
+  await openWith(page, 'fpga.html', design(files, { sw: 6 })); await demo(page); await page.getByRole('button', { name: /^Send this design/ }).click(); await expect(page.locator('.toast')).toHaveText(/exact design/); const link = await page.evaluate(() => navigator.clipboard.readText());
+  await page.locator('.tb-proj').click(); await page.locator('.proj-dlg input.input').fill('Gift'); await page.getByRole('button', { name: 'Save this design', exact: true }).click(); await page.getByRole('button', { name: 'Close' }).click(); await page.locator('#example').selectOption('lcd');
+  await page.locator('.tb-proj').click(); await page.locator('.proj-dlg').getByRole('button', { name: 'Open', exact: true }).click(); await expect(page.locator('#code')).toHaveValue(files['gift.v']);
+  const other = await context.newPage(); await other.addInitScript(() => localStorage.removeItem('bn-fpga')); await other.goto(link); await expect(other.locator('#code')).toHaveValue(files['gift.v']); expect(new URL(other.url()).hash).toBe(''); await expect(part(other, 'SW2')).toHaveAttribute('aria-checked', 'true');
+  await other.locator('#program').click(); await isLit(other, 'LEDR0'); await isLit(other, 'LEDR1'); await isLit(other, 'LEDR3', false);
+});
+
+test('the phone shows the board or the code @phone', async ({ page, isMobile }) => {
+  if (!isMobile) await page.setViewportSize({ width: 390, height: 844 }); const w = watchErrors(page); await page.goto('fpga.html'); await demo(page);
+  await expect(page.locator('#code')).toBeHidden(); await page.getByRole('tab', { name: 'Code' }).click(); await expect(page.locator('#code')).toBeVisible(); await expect(page.locator('#host')).toBeHidden();
+  await page.locator('#program').click(); await expect(page.locator('#host')).toBeVisible({ timeout: 15000 }); await page.locator('#strip').getByRole('switch', { name: 'SW9' }).click(); await isLit(page, 'LEDR9'); await expect(part(page, 'SW9')).toHaveAttribute('aria-checked', 'true');
+  await page.locator('#strip').getByRole('button', { name: 'KEY3' }).focus(); await page.keyboard.down('Space'); await isLit(page, 'LEDG3'); await page.keyboard.up('Space'); await isLit(page, 'LEDG3', false);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0); await expectCleanText(page); w.done();
+});
+
+test('the breadboard next to it still fits its window', async ({ page }) => {
+  await page.goto('digital.html'); await expect(page.locator('.subnav a')).toHaveText(['Breadboard', 'FPGA board']); const [bottom, height] = await page.evaluate(() => [document.querySelector('.lab-main').getBoundingClientRect().bottom, innerHeight]); expect(bottom).toBeLessThanOrEqual(height);
+});

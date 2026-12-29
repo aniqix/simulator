@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>FPGA board · Simulator</title>
+  <meta name="description" content="A DE2-115 FPGA board in the browser. Write Verilog, press Program, and the switches, keys, lights, digits and LCD run it at 50 MHz.">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Simulator">
+  <meta property="og:title" content="FPGA board · Simulator">
+  <meta property="og:description" content="A DE2-115 FPGA board in the browser. Write Verilog, press Program, and the switches, keys, lights, digits and LCD run it at 50 MHz.">
+  <meta property="og:url" content="https://simulator.aniqix.workers.dev/fpga">
+  <meta property="og:image" content="https://simulator.aniqix.workers.dev/assets/share-card.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="A breadboard whose two probe wires turn into a yellow sine wave and a cyan rectified wave on an oscilloscope screen.">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="author" content="Talha Yaseer Abeer">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+  <meta name="theme-color" content="#f3f5e9">
+  <script>if ((document.documentElement.dataset.theme = localStorage.getItem('bn-theme') || 'light') === 'dark') document.querySelector('meta[name="theme-color"]').content = '#1a1d16';</script>
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Roboto+Flex:opsz,wght@8..144,400..500&family=Roboto+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/lab.css">
+  <link rel="stylesheet" href="css/netlist.css">
+  <link rel="stylesheet" href="css/fpga.css">
+</head>
+<body class="lab-page bench-page fpga-page">
+  <main class="lab-main" data-full data-view="board">
+    <header class="topbar">
+      <div class="topbar__title"><h1>FPGA board</h1></div>
+      <div class="topbar__tools" id="tools"></div>
+      <button class="btn btn--primary" id="program" type="button" title="Build the code and put it on the board (Ctrl+Enter)">Program</button>
+    </header>
+    <div class="lab-tabs fp-views" role="tablist" aria-label="View" id="views">
+      <button role="tab" type="button" data-view="board" aria-selected="true">Board</button>
+      <button role="tab" type="button" data-view="code" aria-selected="false">Code</button>
+    </div>
+
+    <section class="lab-view is-bench">
+      <div class="stages">
+        <div class="pane">
+          <div class="board-host" id="host"></div>
+          <div class="fp-strip" id="strip" role="group" aria-label="Switches and keys"></div>
+          <p class="fp-hint" id="hint" role="status" hidden></p>
+          <div class="pane-foot"><p class="fp-info" id="info" aria-live="polite"></p><span class="fp-speed" id="speed"></span></div>
+        </div>
+      </div>
+      <aside class="lab-panel" aria-label="Verilog code">
+        <div class="fp-files"><div class="panel-tabs" role="tablist" aria-label="Files" id="files"></div><button class="btn btn--sm btn--ghost" id="add" type="button">New file</button></div>
+        <div class="fp-code">
+          <div class="nl-bar">
+            <label class="nl-pick"><span class="sr-only">Example design</span><select class="input" id="example"><option value="">Examples</option></select></label>
+            <label class="btn btn--sm btn--ghost nl-open" title="Open .v and .sv files. Several can be opened together">Open<input class="sr-only" id="open" type="file" multiple accept=".v,.sv,.vh,.svh,.txt"></label>
+            <button class="btn btn--sm btn--ghost" id="save" type="button" title="Save this file to the computer">Save file</button>
+            <button class="btn btn--sm btn--ghost" id="back" type="button" hidden>Back to my code</button>
+          </div>
+          <div class="nl-code"><div class="nl-lines" id="gutter" aria-hidden="true"></div><textarea id="code" wrap="off" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" aria-label="Verilog code" aria-describedby="notes"></textarea></div>
+          <div class="fp-under">
+            <span id="status" role="status"></span>
+            <label id="topPick" hidden>Top module <select class="input" id="top"></select></label>
+            <button class="btn btn--sm btn--ghost" id="rename" type="button">Rename</button>
+            <button class="btn btn--sm btn--ghost" id="remove" type="button">Delete</button>
+          </div>
+          <ul class="nl-notes" id="notes" aria-live="polite"></ul>
+          <p class="fp-legal">An independent simulation for learning. Not made, approved or supported by Terasic, Altera or Intel.</p>
+        </div>
+      </aside>
+    </section>
+  </main>
+  <script type="module" src="js/fpga.js"></script>
+</body>
+</html>

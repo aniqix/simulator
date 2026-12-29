@@ -23,10 +23,11 @@ for (const short of [false, true]) {
     await page.goto(base);
     await page.evaluate(async () => { await navigator.serviceWorker.ready; if (!navigator.serviceWorker.controller) await new Promise((r) => navigator.serviceWorker.addEventListener('controllerchange', r, { once: true })); });
     s.closeAllConnections(); await new Promise((r) => s.close(r));
-    for (const [u, h] of [['', 'Breadboard'], ['index.html', 'Breadboard'], ['digital.html', 'Digital breadboard'], ['kmap.html', 'K-map solver'], ['netlist.html', 'PSpice netlist'], ['theory.html', 'Transistor bias'], ['about.html', 'About Simulator'],
+    for (const [u, h] of [['', 'Breadboard'], ['index.html', 'Breadboard'], ['digital.html', 'Digital breadboard'], ['fpga.html', 'FPGA board'], ['kmap.html', 'K-map solver'], ['netlist.html', 'PSpice netlist'], ['theory.html', 'Transistor bias'], ['about.html', 'About Simulator'],
       ['index.html?exp=bridge&view=reference', 'Full-wave bridge rectifier'], ...(short ? [['theory', 'Transistor bias'], ['digital?exp=decade-7seg&view=reference', 'Decade counter on a display (7490 + 7447)']] : [])]) {
       await page.goto(base + u);
       await expect(page.locator('h1').first(), u).toHaveText(h);
+      if (u === 'fpga.html') await expect(page.locator('#speed'), 'the board runs with no network').toHaveText(/MHz$/, { timeout: 15000 });
     }
     await ctx.close();
   });

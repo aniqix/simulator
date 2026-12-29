@@ -7,7 +7,10 @@ const ORIGINAL = 'https://github.com/abeeryaseer24/Hardware-Simulator';
 // five destinations; one with several pages shows them as tabs at the top
 const NAV = [
   { label: 'Breadboard', icon: 'board', pages: [{ href: 'index.html', label: 'Breadboard', key: 'analog' }] },
-  { label: 'Digital', icon: 'digital', pages: [{ href: 'digital.html', label: 'Digital', key: 'digital' }] },
+  { label: 'Digital', icon: 'digital', pages: [
+    { href: 'digital.html', label: 'Breadboard', key: 'digital' },
+    { href: 'fpga.html', label: 'FPGA board', key: 'fpga' },
+  ] },
   { label: 'Schematic', icon: 'schematic', pages: [{ href: 'sandbox.html', label: 'Schematic', key: 'sandbox' }] },
   { label: 'Tools', icon: 'tools', pages: [
     { href: 'toolkit.html', label: 'Calculators', key: 'toolkit' },

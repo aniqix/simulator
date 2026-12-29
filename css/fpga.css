@@ -1,0 +1,152 @@
+/* FPGA board page: the drawn DE2-115, the code beside it, and the phone layout. */
+
+/* ---------- the drawing. The board keeps its own colours in both themes ---------- */
+.fb { display: block; width: 100%; height: 100%; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+.fb.is-near { cursor: grab; touch-action: none; }
+.fb text { font-family: var(--sans, sans-serif); pointer-events: none; }
+.fb-t { fill: #e9eef7; font-size: 11px; font-weight: 500; text-anchor: middle; }
+.fb-t.fb-s { font-size: 9px; }
+.fb-t.fb-l { font-size: 9px; text-anchor: start; }
+.fb-t.fb-h { font-size: 10.5px; }
+.fb-t.fb-k { font-size: 13px; }
+.fb-t.fb-xs, .fb-t.fb-v { font-size: 7px; }
+.fb-t.fb-name { fill: none; stroke: #dfe7f5; stroke-width: 1.2; font-size: 40px; font-weight: 500; }
+.fb-t.fb-sub { font-size: 12px; font-weight: 400; }
+.fb-t.fb-chip-t { fill: #a5a9b0; font-size: 13px; }
+.fb-t.fb-chip-s, .fb-t.fb-dim, .fb-t.fb-can-t { fill: #8d9198; font-size: 9px; }
+.fb-t.fb-can-t { fill: #6b5a4c; }
+.fb-t.fb-fpga-t { fill: #b9bdc6; font-size: 20px; }
+.fb-t.fb-fpga-s { fill: #9da2ac; font-size: 13px; font-family: var(--mono); }
+.fb-pcb { fill: url(#fbPcb); stroke: #14305f; stroke-width: 2; }
+.fb-silk { fill: none; stroke: #cfd9ec; stroke-width: 1; }
+.fb-gold { fill: #d9aa4a; }
+.fb-brass { fill: #d6ac52; stroke: #a47b28; stroke-width: 1; }
+.fb-hole { fill: #10203c; }
+.fb-steel { fill: #c7c5c0; stroke: #8f8d88; stroke-width: 1; }
+.fb-steel-hi { fill: #e2e0db; }
+.fb-black { fill: #1d1e21; stroke: #0c0d0f; stroke-width: 1; }
+.fb-slot { fill: #0d0e10; }
+.fb-white { fill: #e8e6e1; }
+.fb-line { fill: none; stroke: rgb(0 0 0 / .35); stroke-width: 2; }
+.fb-pink { fill: #ec8fa6; }
+.fb-blue { fill: #3f9fdd; }
+.fb-green { fill: #a9d98b; }
+.fb-chip { fill: #2b2d31; stroke: #17181b; stroke-width: 1; }
+.fb-dot { fill: #55585e; }
+.fb-leg, .fb-pad, .fb-solder { fill: #c3c6cb; }
+.fb-pin { fill: #d9b25f; }
+.fb-jump { fill: #3b3d43; }
+.fb-c { fill: #b79a72; }
+.fb-r { fill: #26282c; }
+.fb-can { fill: #d3bfae; stroke: #f0ebe4; stroke-width: 2; }
+.fb-coil { fill: #3a3d43; }
+.fb-coil-top { fill: #4a4d54; }
+.fb-cross { stroke: #7d7b76; stroke-width: 3; }
+.fb-fpga { fill: #34373d; stroke: #1b1d20; stroke-width: 2; }
+.fb-fpga-top { fill: #43474e; }
+.fb-hit { fill: transparent; }
+.fb-cover { pointer-events: none; }
+.fb-cover path { fill: rgb(255 255 255 / .035); stroke: rgb(255 255 255 / .3); stroke-width: 2; }
+
+/* lights */
+.fb-lamp { fill: none; stroke: #dfe7f5; stroke-width: 1; }
+.fb-lens { fill: #cdc6bd; }
+.fb-on { pointer-events: none; }
+.fb-glow-red { fill: url(#fbR); }
+.fb-glow-green { fill: url(#fbG); }
+.fb-glow-blue { fill: url(#fbB); }
+.fb-lit-red { fill: #ff4a45; }
+.fb-lit-green { fill: #3dff5a; }
+.fb-lit-blue { fill: #6fb0ff; }
+.fb-hex { fill: #b4b0ad; stroke: #8b8785; stroke-width: 1; }
+.fb-seg { fill: #c9c5c2; }
+.fb-seg-on { fill: #ff2317; stroke: #ff5a4a; stroke-width: 1.5; stroke-opacity: .7; pointer-events: none; }
+
+/* switches and keys. Each one is reached with Tab and shows where the focus is */
+.fb [tabindex] { cursor: pointer; outline: none; }
+.fb [tabindex]:focus-visible > :is(rect, circle):first-of-type { stroke: #ffd54a; stroke-width: 4; }
+.fb-knob, .fb-cap { transition: transform .09s; }
+.fb-ridge { stroke: #55585f; stroke-width: 1.6; }
+.fb [role="switch"] .fb-knob { transform: translateY(24px); }
+.fb [role="switch"].is-on .fb-knob { transform: none; }
+.fb [data-part="mode"] .fb-knob { transform: translateY(18px); }
+.fb-button { fill: #17181a; }
+.fb-button-top { fill: #2c2e32; }
+.fb [role="button"].is-on .fb-button-top { fill: #0d0e10; }
+.fb [role="button"].is-on .fb-cap { transform: scale(.94); transform-box: fill-box; transform-origin: center; }
+.fb-red { fill: #b3172a; }
+.fb-red-top { fill: #e63245; }
+.fb [data-part="power"].is-on .fb-cap { transform: scale(.93); transform-box: fill-box; transform-origin: center; }
+
+/* LCD glass: dark without power, green with power, ink where a dot is on */
+.fb-lcd-pcb { fill: #1c3f80; stroke: #d5dff0; stroke-width: 1.2; }
+.fb-bezel { fill: #232427; stroke: #0f1011; stroke-width: 2; }
+.fb-bezel-in { fill: #17181a; }
+.fb-glass { fill: #6f8f86; }
+.fb-cell { fill: #668a86; }
+.is-on .fb-glass { fill: #8fc4b4; }
+.is-on .fb-cell { fill: #7db3c4; }
+.fb-ink { fill: #263a86; }
+
+/* ---------- the page: a large board, the code beside it ---------- */
+.fpga-page .lab-view.is-bench { grid-template-columns: minmax(0, 1fr) clamp(380px, 32%, 640px); }
+.fp-strip, .fp-views { display: none; }
+.fpga-page .pane-foot { align-items: baseline; min-height: 32px; padding: 4px 16px 8px; font-size: 13px; line-height: 20px; }
+.fp-info { flex: 1; min-width: 0; margin: 0; }
+.fp-info b { font-weight: 500; color: var(--on-surface); }
+.fp-info .btn { height: 24px; margin-left: 8px; padding: 0 8px; }
+.fp-speed { flex: none; font-variant-numeric: tabular-nums; }
+.fp-hint { flex: none; margin: 0 16px; padding: 8px 12px; border-radius: var(--r-sm); background: var(--warning-container); color: var(--on-surface); font-size: 13px; line-height: 20px; }
+
+.fp-files { display: flex; align-items: center; flex: none; padding-right: 8px; border-bottom: 1px solid var(--outline-variant); }
+.fp-files .panel-tabs { flex: 1; min-width: 0; justify-content: flex-start; gap: 20px; border: 0; }
+.fp-files .panel-tabs button { font-family: var(--mono); font-size: 13px; }
+.fp-files .panel-tabs .is-bad { color: var(--error); }
+.fp-code { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 12px 12px 8px; overflow-y: auto; }
+.fp-code > * { flex: none; }
+.fp-code .nl-bar { gap: 4px; margin-bottom: 8px; }
+.fp-code .nl-pick .input { height: 32px; font-size: 13px; }
+.fp-code .nl-code { flex: 1 0 200px; height: auto; }
+.fp-under { display: flex; align-items: center; gap: 4px; min-height: 40px; font-size: 13px; line-height: 20px; color: var(--on-surface-variant); }
+.fp-under #status { flex: 1; min-width: 0; }
+.fp-under label { display: flex; align-items: center; gap: 8px; margin-right: 8px; }
+.fp-under label[hidden] { display: none; }
+.fp-under .input { width: auto; max-width: 160px; height: 32px; font-size: 13px; }
+.fp-code .nl-notes { max-height: 40%; margin: 0; overflow-y: auto; }
+.fp-code .nl-notes li { grid-template-columns: fit-content(40%) minmax(0, 1fr); font-size: 13px; }
+.fp-code .nl-notes :is(button, b) { font-size: 13px; }
+.fp-legal { margin: 8px 0 0; font-size: 12px; line-height: 16px; color: var(--on-surface-variant); }
+
+@media (max-width: 1180px) {
+  .fpga-page .lab-view.is-bench { grid-template-columns: minmax(0, 1fr) 360px; }
+}
+/* tablets: the board over the code */
+@media (max-width: 980px) {
+  .fpga-page .lab-view.is-bench { grid-template: max-content minmax(360px, 1fr) / minmax(0, 1fr); overflow-y: auto; }
+  .fpga-page .board-host { aspect-ratio: 1464 / 1044; }
+}
+/* phones: the board or the code, with large switches and keys under the board */
+@media (max-width: 760px) {
+  .fp-views { display: flex; }
+  [data-view="board"] .is-bench > .lab-panel, [data-view="code"] .is-bench > .stages { display: none; }
+  .fpga-page .lab-main { height: auto; min-height: calc(100dvh - var(--bar-h) - 56px - var(--nav-h)); }
+  .fpga-page .lab-view.is-bench { grid-template: minmax(0, 1fr) / minmax(0, 1fr); overflow: visible; }
+  .fpga-page .board-host { flex: none; }
+  .fpga-page .pane-foot { flex-wrap: wrap; gap: 0 16px; min-height: 68px; align-content: flex-start; }
+  .fp-info { flex-basis: 100%; }
+  .fp-code .nl-code { flex-basis: 320px; }
+  .fp-strip { display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); gap: 8px 4px; padding: 12px 8px 4px; }
+  .fp-strip button { display: grid; justify-items: center; gap: 4px; padding: 0; border: 0; background: none; color: var(--on-surface-variant); font: 500 10px/12px var(--font); touch-action: manipulation; }
+  .fp-sw i { position: relative; width: 26px; height: 44px; border-radius: 13px; background: var(--surface-highest); }
+  .fp-sw i::after { content: ''; position: absolute; left: 3px; bottom: 3px; width: 20px; height: 20px; border-radius: 10px; background: var(--outline); transition: transform .1s; }
+  .fp-sw[aria-checked="true"] i { background: var(--primary); }
+  .fp-sw[aria-checked="true"] i::after { background: var(--on-primary); transform: translateY(-18px); }
+  .fp-keys { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+  .fp-strip .fp-key { touch-action: none; -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
+  .fp-key i { width: 100%; height: 44px; border-radius: var(--r-md); background: var(--surface-highest); }
+  .fp-key[aria-pressed="true"] i { background: var(--primary); }
+}
+/* full screen is for the board alone */
+.fpga-page .is-full .lab-view.is-bench { grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
+.fpga-page .is-full .is-bench > .lab-panel, .is-full .fp-views, .is-full .fp-strip { display: none; }
+.fpga-page .is-full .board-host { flex: 1; aspect-ratio: auto; }

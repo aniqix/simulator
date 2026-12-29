@@ -32,8 +32,8 @@ export async function decodeCircuit(code) {
 }
 
 // Build the link for this page and hand it to the phone's share sheet, or copy it.
-export async function shareCircuit(data, title = 'My circuit') {
-  const empty = !(data.parts?.length || data.chips?.length || data.wires?.length);
+export async function shareCircuit(data, title = 'My circuit', what = 'circuit') {
+  const empty = !(data.parts?.length || data.chips?.length || data.wires?.length || data.files);
   if (empty) { toast('The board is empty. Build something first, then share it.'); return; }
   const url = new URL(location.href);
   url.searchParams.delete('exam');
@@ -41,9 +41,9 @@ export async function shareCircuit(data, title = 'My circuit') {
   url.hash = 'c=' + await encodeCircuit(data);
   const link = url.toString();
   if (navigator.share && matchMedia('(pointer: coarse)').matches) {
-    try { await navigator.share({ title, text: 'Open my circuit on Simulator:', url: link }); return; } catch (e) { if (e.name === 'AbortError') return; }
+    try { await navigator.share({ title, text: `Open my ${what} on Simulator:`, url: link }); return; } catch (e) { if (e.name === 'AbortError') return; }
   }
-  try { await navigator.clipboard.writeText(link); toast('Link copied. Paste it to a friend and they get this exact circuit.', 'ok'); }
+  try { await navigator.clipboard.writeText(link); toast(`Link copied. Paste it to a friend and they get this exact ${what}.`, 'ok'); }
   catch { prompt('Copy this link:', link); }
 }
 

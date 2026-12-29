@@ -11,6 +11,7 @@ function store(kind, list) {
   catch { toast('Not enough storage left on this device. Export some projects to files and delete them here.', 'bad'); return false; }
 }
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+const PAGES = { analog: 'Breadboard', digital: 'Digital', fpga: 'FPGA board' };
 const when = (t) => new Date(t).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 const safeName = (s) => (s || 'project').replace(/[^\w\- ]+/g, '').trim().replace(/\s+/g, '-').slice(0, 60) || 'project';
 
@@ -32,21 +33,21 @@ export function exportFile(kind, name, data) {
 export function parseFile(kind, text) {
   const f = JSON.parse(text);
   if (f?.app !== 'benchnote' || !f.data) throw new Error('This is not a Simulator project file.');
-  if (f.kind !== kind) throw new Error(`This file is a ${f.kind} project; open it on the ${f.kind === 'digital' ? 'Digital' : 'Breadboard'} page.`);
+  if (f.kind !== kind) throw new Error(`This file is a ${f.kind} project; open it on the ${PAGES[f.kind] ?? 'other'} page.`);
   return f;
 }
 
 // the toolbar button and its dialog
-export function projectsButton({ kind, getData, loadData, thumb, isEmpty }) {
-  const btn = el('button', { type: 'button', title: 'Save this board under a name, open saved boards, or move them as files', class: 'tb-proj',
+export function projectsButton({ kind, getData, loadData, thumb, isEmpty, noun = 'board', example = 'RC filter lab 3' }) {
+  const btn = el('button', { type: 'button', title: `Save this ${noun} under a name, open saved ${noun}s, or move them as files`, class: 'tb-proj',
     html: icon('projects') + '<span>Projects</span>' });
-  btn.addEventListener('click', () => openDialog({ kind, getData, loadData, thumb, isEmpty }));
+  btn.addEventListener('click', () => openDialog({ kind, getData, loadData, thumb, isEmpty, noun, example }));
   return btn;
 }
 
-function openDialog({ kind, getData, loadData, thumb, isEmpty }) {
+function openDialog({ kind, getData, loadData, thumb, isEmpty, noun, example }) {
   const dlg = el('dialog', { class: 'proj-dlg', 'aria-label': 'Projects' });
-  const name = el('input', { class: 'input', placeholder: 'Name, e.g. RC filter lab 3', maxlength: 60, 'aria-label': 'Project name' });
+  const name = el('input', { class: 'input', placeholder: `Name, e.g. ${example}`, maxlength: 60, 'aria-label': 'Project name' });
   const list = el('div', { class: 'proj-list' });
   const file = el('input', { type: 'file', accept: '.json,application/json', hidden: true });
   const close = () => { dlg.close(); dlg.remove(); };
@@ -57,7 +58,7 @@ function openDialog({ kind, getData, loadData, thumb, isEmpty }) {
       el('div', { class: 'proj-meta' }, el('b', {}, p.name), el('span', {}, `saved ${when(p.updated)}`)),
       el('div', { class: 'proj-acts' },
         el('button', { class: 'btn btn--sm btn--primary', onclick: () => {
-          if (!isEmpty() && !confirm(`Open "${p.name}"? It replaces the board you have now.`)) return;
+          if (!isEmpty() && !confirm(`Open "${p.name}"? It replaces the ${noun} you have now.`)) return;
           loadData(structuredClone(p.data)); toast(`Opened "${p.name}".`, 'ok'); close();
         } }, 'Open'),
         el('button', { class: 'btn btn--sm', onclick: () => {
@@ -75,13 +76,13 @@ function openDialog({ kind, getData, loadData, thumb, isEmpty }) {
           if (!confirm(`Delete "${p.name}" from this device? This cannot be undone. Export it first if you want to keep a copy.`)) return;
           store(kind, listProjects(kind).filter(x => x.id !== p.id)); paint();
         } }, 'Delete'))))
-      : [el('p', { class: 'hint' }, 'No saved projects yet. Name the board above and press Save.')]));
+      : [el('p', { class: 'hint' }, `No saved projects yet. Name the ${noun} above and press Save.`)]));
   }
   function save() {
     const n = name.value.trim();
     if (!n) { name.focus(); toast('Give the project a name first.'); return; }
     const exists = listProjects(kind).some(p => p.name.toLowerCase() === n.toLowerCase());
-    if (exists && !confirm(`Replace the saved project "${n}" with this board?`)) return;
+    if (exists && !confirm(`Replace the saved project "${n}" with this ${noun}?`)) return;
     const data = getData();
     if (saveProject(kind, n, data, thumb(data))) { toast(`Saved "${n}" on this device.`, 'ok'); name.value = ''; paint(); }
   }
@@ -92,16 +93,16 @@ function openDialog({ kind, getData, loadData, thumb, isEmpty }) {
     try {
       const p = parseFile(kind, await f.text());
       const saved = saveProject(kind, p.name || f.name.replace(/\..*$/, ''), p.data, thumb(p.data));
-      if (saved) { toast(`Imported "${saved.name}". Press Open to put it on the board.`, 'ok'); paint(); }
+      if (saved) { toast(`Imported "${saved.name}". Press Open to use it.`, 'ok'); paint(); }
     } catch (err) { toast(err.message || 'That file could not be read.', 'bad'); }
   });
   dlg.append(
     el('div', { class: 'proj-head' }, el('h2', {}, 'Projects'), el('button', { class: 'btn btn--sm btn--ghost', 'aria-label': 'Close', onclick: close }, 'Close')),
-    el('div', { class: 'proj-save' }, name, el('button', { class: 'btn btn--primary', onclick: save }, 'Save this board')),
+    el('div', { class: 'proj-save' }, name, el('button', { class: 'btn btn--primary', onclick: save }, `Save this ${noun}`)),
     list,
     el('div', { class: 'proj-foot' },
       el('button', { class: 'btn btn--sm', onclick: () => file.click() }, 'Import a file'),
-      el('button', { class: 'btn btn--sm', onclick: () => exportFile(kind, 'board ' + new Date().toISOString().slice(0, 10), getData()) }, 'Export this board'),
+      el('button', { class: 'btn btn--sm', onclick: () => exportFile(kind, noun + ' ' + new Date().toISOString().slice(0, 10), getData()) }, `Export this ${noun}`),
       file),
     el('p', { class: 'hint' }, 'Projects are kept in this browser on this device. Export a file to keep a backup or to open the project on another device.'));
   dlg.addEventListener('cancel', (e) => { e.preventDefault(); close(); });

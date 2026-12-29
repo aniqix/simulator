@@ -1,6 +1,6 @@
 // Offline support. Every page and script is stored on the first visit, so the app keeps
 // working with no internet. When online, the newest version always loads first.
-const VERSION = 'bn-38';
+const VERSION = 'bn-39';
 const FILES = [
   "./",
   "about.html",
@@ -110,7 +110,21 @@ const FILES = [
   "theory.html",
   "sandbox.html",
   "toolkit.html",
-  "manifest.webmanifest"
+  "manifest.webmanifest",
+  "css/fpga.css",
+  "fpga.html",
+  "js/fpga.js",
+  "js/fpga/board.js",
+  "js/fpga/compile.js",
+  "js/fpga/design.js",
+  "js/fpga/examples.js",
+  "js/fpga/flow.js",
+  "js/fpga/lcd.js",
+  "js/fpga/lex.js",
+  "js/fpga/parse.js",
+  "js/fpga/pins.js",
+  "js/fpga/value.js",
+  "js/fpga/worker.js"
 ];
 
 self.addEventListener('install', (e) => {

@@ -14,6 +14,7 @@ A free virtual breadboard for electrical and electronic engineering students. Bu
 |---|---|
 | **Breadboard** | The page the site opens on: analog parts and logic chips on one board, with a DC supply (±12 V, two variable outputs), function generator, multimeter (DC volts, true-RMS AC volts, resistance, continuity), two DC ammeters, a moving-iron AC voltmeter and AC ammeter, a two-channel oscilloscope (trigger, automatic measurements, X-Y, FFT), switches, constant-current source and potentiometer. An **Analyse** tab draws a live schematic of your board, a Bode plot and part curves. 52 common experiments included as ready-made examples. |
 | **Digital** | A free digital breadboard: 33 real 74xx chips, switches, LEDs, 7-segment display, clock, pulsers and logic probe. 44 common experiments included as ready-made examples. |
+| **FPGA board** (under Digital) | A Terasic DE2-115 drawn part by part. It runs your own Verilog at the real 50 MHz: 18 switches, 4 keys, 27 LEDs, 8 digits, the 16x2 LCD, power and RUN/PROG work; the other ports are drawn and say that they are not simulated. |
 | **Schematic** | A free-form schematic sandbox. |
 | **Tools** | Resistor and capacitor codes, LED resistor, Ohm's law and dividers, RC/RLC, op-amp gain, 555 timer, number bases and codes, and the **K-map solver** (K-map, truth table, Boolean expression, minterm and maxterm input). **PSpice netlist** runs the text of a `.cir` file in the browser: `.OP`, `.DC` (nested too), `.AC`, `.TRAN`, `.STEP`, `.TF`, `.IC`, subcircuits, parameters and model cards, with Probe-style traces such as `VDB(2)`, `IC(Q1)` or `V(2)/V(1)`, zoom, measurements, output tables and CSV. Mistakes are explained with their line number. |
 | **Reference** | Breadboard basics with a pinout library (inputs and outputs listed for every chip), **Theory** (ten pages with sliders and live formulas: transistor bias, diode and Zener circuits, PN junction, FET amplifier, frequency response, DAC and ADC, flip-flops and counters, state machines, TTL and CMOS, PLA), a printable revision sheet, and the transformer and DC machines pages. Transformer: interactive anatomy, theory and equivalent circuit, wiring diagrams for the open-circuit, short-circuit and polarity tests (full diagram with tap-to-trace, step-by-step build, and a wire-it-yourself check), a results calculator, viva questions and a printable revision sheet. DC machines: DC machine anatomy, the 3-point starter, shunt-motor speed control and Swinburne's test, and the shunt generator's open-circuit characteristic and load test, with a speed-control explorer, a voltage build-up (critical resistance) explorer and an efficiency calculator. |
@@ -41,9 +42,19 @@ Every example also has **Find the fault** (one hidden mistake to track down and 
 - **Analyse tab:** a schematic drawn live from the breadboard with every net named and a netlist; a **Bode plot** of the board (small-signal AC analysis at the DC operating point, CH2 against CH1 or the generator, with the −3 dB points); and a **curve tracer** for resistors, diodes, LEDs, Zeners, BJTs and the MOSFET using the same part models as the board.
 - **Find the fault** can also hide a part that is open inside, which only the meters (Ω with the power off) reveal.
 
+### FPGA board
+
+- **Program** builds the files in the editor and puts them on the board. Ports connect by their DE2-115 names (`CLOCK_50`, `SW`, `KEY`, `LEDR`, `LEDG`, `HEX0` to `HEX7`, `LCD_DATA` and so on), so there is no pin assignment. Pick a part to see its pin number.
+- **Language:** the synthesizable part of Verilog-2001, plus common SystemVerilog in `.sv` files (`logic`, `always_ff`, `always_comb`, `enum`, `typedef`). Anything else stops with a message and its line, never with a silent wrong result.
+- **Warnings** for latches, undriven signals, several drivers, missing signals in a sensitivity list, cut-off bits and loops without a clock.
+- **Power and SW19:** a design programmed at RUN is lost with the power. At PROG it goes into the flash chip and starts at the next power-on, as on the board.
+- **Pause** and **Step** run one clock at a time. A device that cannot keep up runs slower and shows the real speed.
+- The engine is in `js/fpga` (`lex`, `parse`, `design`, `flow`, `compile`) and runs in a web worker. Its results were compared with Icarus Verilog on random expressions and 24 small designs; those designs and values are in `tests/fixtures`.
+- An independent simulation for learning, not made, approved or supported by Terasic, Altera or Intel.
+
 ### Projects and help
 
-- **Projects** (both benches): save the board under a name with a small picture, open, rename, duplicate or delete it, and export or import a `.simulator.json` file to move it between devices. Projects are kept in the browser.
+- **Projects** (both benches and the FPGA board): save the board or design under a name with a small picture, open, rename, duplicate or delete it, and export or import a `.simulator.json` file to move it between devices. Projects are kept in the browser.
 - **?** opens a short guide to gestures, shortcuts and instruments.
 - The original 60-second first-build tutorial is switched off (`tour` in `js/shared/features.js`).
 
@@ -65,7 +76,7 @@ Write a module like `js/hardware/transformer.js` (id, title, group, aim and a li
 
 ## Share and offline
 
-- **Share:** the Share button on any breadboard makes a link that carries the whole circuit (packed into the part after `#`). Your friend opens it and gets the same board. Nothing is uploaded.
+- **Share:** the Share button on any breadboard or on the FPGA board makes a link that carries the whole circuit or design (packed into the part after `#`). Your friend opens it and gets the same board. Nothing is uploaded.
 - **Offline:** after the first visit the app is stored on the device and works with no internet. On a phone it can be added to the home screen like an app.
 
 ## How the simulation works
